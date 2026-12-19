@@ -8,6 +8,8 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js CDN para gráficos interactivos -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- jsPDF CDN para generar tickets en PDF (80mm) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <!-- Fuente Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -220,7 +222,13 @@
     <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
         <div>
-          <h1 id="pageTitle" class="text-2xl font-extrabold text-choco-900 tracking-tight">Ventas / POS</h1>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h1 id="pageTitle" class="text-2xl font-extrabold text-choco-900 tracking-tight">Ventas / POS</h1>
+            <span id="syncBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+              <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+              Conectando...
+            </span>
+          </div>
           <p id="pageSubtitle" class="text-sm text-choco-700/75">Repostería con Amor · Todas las cifras están en Lempiras (L.).</p>
         </div>
         <div id="topActions" class="flex flex-wrap items-center gap-2"></div>
@@ -248,6 +256,115 @@
   <!-- TOAST / NOTIFICACIONES    -->
   <!-- ========================= -->
   <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ========================= -->
+  <!-- SINCRONIZACIÓN EN LA NUBE -->
+  <!-- ========================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'fridas-cake-bakery';
+    const rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+
+    function updateSyncBadge(status, text) {
+      const el = document.getElementById('syncBadge');
+      if (!el) return;
+      if (status === 'online') {
+        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span>${text}`;
+      } else if (status === 'syncing') {
+        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>${text}`;
+      } else {
+        el.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+        el.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-500"></span>${text}`;
+      }
+    }
+
+    window.cloudSaveDB = async function(data) {
+      if (!window.__cloudDocRef || !window.__cloudReady) return false;
+      try {
+        updateSyncBadge('syncing', 'Guardando...');
+        await setDoc(window.__cloudDocRef, {
+          payload: JSON.stringify(data),
+          updatedAt: Date.now()
+        });
+        updateSyncBadge('online', 'En línea · Sincronizado');
+        return true;
+      } catch (err) {
+        console.warn('Error al guardar en la nube:', err);
+        updateSyncBadge('offline', 'Sin conexión · Modo local');
+        return false;
+      }
+    };
+
+    async function initCloudSync() {
+      if (!rawConfig) {
+        updateSyncBadge('online', 'Modo local activo');
+        return;
+      }
+      try {
+        const firebaseConfig = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const firestore = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) {
+          updateSyncBadge('offline', 'Error de autenticación');
+          return;
+        }
+
+        const docRef = doc(firestore, 'artifacts', appId, 'public', 'data', 'bakery_state', 'main');
+        window.__cloudDocRef = docRef;
+        window.__cloudReady = true;
+
+        onSnapshot(
+          docRef,
+          (snapshot) => {
+            if (snapshot.exists()) {
+              const raw = snapshot.data();
+              if (raw && raw.payload) {
+                try {
+                  const remoteDB = JSON.parse(raw.payload);
+                  if (remoteDB && remoteDB.users && remoteDB.products && remoteDB.sales) {
+                    if (typeof window.applyRemoteDB === 'function') {
+                      window.applyRemoteDB(remoteDB);
+                    }
+                  }
+                } catch (e) {
+                  console.warn('Error al leer datos remotos:', e);
+                }
+              }
+              updateSyncBadge('online', 'En línea · Sincronizado');
+            } else {
+              // Inicializar la nube con los datos iniciales si está vacía
+              if (typeof window.getCurrentDB === 'function') {
+                window.cloudSaveDB(window.getCurrentDB());
+              }
+            }
+          },
+          (err) => {
+            console.warn('Error en suscripción en tiempo real:', err);
+            updateSyncBadge('offline', 'Sin conexión · Reconectando');
+          }
+        );
+      } catch (err) {
+        console.warn('No se pudo inicializar sincronización en la nube:', err);
+        updateSyncBadge('offline', 'Sin conexión');
+      }
+    }
+
+    initCloudSync();
+  </script>
 
   <!-- ========================= -->
   <!-- LÓGICA DE LA APLICACIÓN   -->
@@ -575,6 +692,9 @@
     function saveDB() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        if (typeof window.cloudSaveDB === 'function') {
+          window.cloudSaveDB(db);
+        }
         return true;
       } catch (e) {
         toast('Almacenamiento lleno. Intenta usar imágenes más pequeñas o eliminar fotos antiguas.', 'error');
@@ -582,21 +702,112 @@
       }
     }
 
+    window.getCurrentDB = function() {
+      return db;
+    };
+
+    window.applyRemoteDB = function(remoteDB) {
+      db = remoteDB;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } catch (e) {}
+      applyBrandLogo();
+      if (currentUser) {
+        const refreshed = db.users.find(u => u.username === currentUser.username);
+        if (refreshed) {
+          currentUser.name = refreshed.name;
+          currentUser.role = refreshed.role;
+          document.getElementById('sidebarUserName').textContent = currentUser.name;
+          document.getElementById('sidebarUserRole').textContent = currentUser.role === 'admin' ? 'Administrador' : 'Empleado (Ventas)';
+        }
+        renderView();
+      }
+    };
+
     /*****************************************************************
-     * AUTENTICACIÓN Y ROLES
+     * HELPERS DE DATOS, MODALES, CSV Y NAVEGACIÓN
      *****************************************************************/
-    function fillDemoLogin(u, p) {
-      document.getElementById('loginUser').value = u;
-      document.getElementById('loginPass').value = p;
+    function openModal(title, bodyHtml, footerHtml = '', maxWidth = 'max-w-lg') {
+      const backdrop = document.getElementById('modalBackdrop');
+      const box = document.getElementById('modalBox');
+      if (!backdrop || !box) return;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      document.getElementById('modalFooter').innerHTML = footerHtml;
+      box.className = `w-full ${maxWidth} bg-white rounded-3xl shadow-2xl border border-fridaPink-100 overflow-hidden max-h-[90vh] flex flex-col`;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    function toggleSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      if (!sidebar || !overlay) return;
+      sidebar.classList.toggle('-translate-x-full');
+      overlay.classList.toggle('hidden');
+    }
+
+    function filterByRange(items, dateField, range) {
+      if (!Array.isArray(items)) return [];
+      if (range === 'all') return items;
+      const today = todayStr(0);
+      if (range === 'today') return items.filter(x => x[dateField] === today);
+      const days = range === '7d' ? 6 : 29;
+      const cutoff = todayStr(-days);
+      return items.filter(x => x[dateField] >= cutoff && x[dateField] <= today);
+    }
+
+    function getUnitsSoldByProduct(dateFilter = null) {
+      const counts = {};
+      if (!db || !Array.isArray(db.sales)) return counts;
+      for (const s of db.sales) {
+        if (s.status !== 'active') continue;
+        if (dateFilter && s.date !== dateFilter) continue;
+        for (const it of s.items) {
+          counts[it.productId] = (counts[it.productId] || 0) + Number(it.qty || 0);
+        }
+      }
+      return counts;
+    }
+
+    function downloadCSV(filename, rows) {
+      const csv = rows
+        .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast(`Archivo ${filename} descargado`, 'success');
+    }
+
+    /*****************************************************************
+     * AUTENTICACIÓN Y SESIÓN
+     *****************************************************************/
+    function fillDemoLogin(username, password) {
+      document.getElementById('loginUser').value = username;
+      document.getElementById('loginPass').value = password;
       document.getElementById('loginError').classList.add('hidden');
     }
 
-    document.getElementById('loginForm').addEventListener('submit', function (e) {
+    document.getElementById('loginForm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const u = document.getElementById('loginUser').value.trim();
-      const p = document.getElementById('loginPass').value;
-      const found = db.users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
+      const username = document.getElementById('loginUser').value.trim();
+      const password = document.getElementById('loginPass').value;
       const errEl = document.getElementById('loginError');
+
+      const found = db.users.find(
+        u => u.username.toLowerCase() === username.toLowerCase() && u.password === password
+      );
 
       if (!found) {
         errEl.textContent = 'Usuario o contraseña incorrectos.';
@@ -605,28 +816,42 @@
       }
 
       errEl.classList.add('hidden');
-      currentUser = { id: found.id, username: found.username, name: found.name, role: found.role };
-      localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
-      startApp();
-      toast(`¡Bienvenido a Frida's Cake Bakery, ${currentUser.name}!`, 'success');
+      startSession(found);
     });
+
+    function startSession(user) {
+      currentUser = { username: user.username, name: user.name, role: user.role };
+      try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+      } catch (e) {}
+
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+
+      document.getElementById('sidebarUserName').textContent = currentUser.name;
+      document.getElementById('sidebarUserRole').textContent = currentUser.role === 'admin' ? 'Administrador' : 'Empleado (Ventas)';
+      document.getElementById('mobileRoleBadge').textContent = currentUser.role === 'admin' ? 'Admin' : 'Ventas';
+      document.getElementById('userAvatar').textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
+
+      applyBrandLogo();
+      currentView = 'pos';
+      renderNav();
+      renderView();
+    }
 
     function restoreSession() {
       applyBrandLogo();
       try {
         const raw = localStorage.getItem(SESSION_KEY);
         if (raw) {
-          const sess = JSON.parse(raw);
-          const stillExists = db.users.find(u => u.username === sess.username);
-          if (stillExists) {
-            currentUser = { id: stillExists.id, username: stillExists.username, name: stillExists.name, role: stillExists.role };
-            startApp();
+          const saved = JSON.parse(raw);
+          const valid = db.users.find(u => u.username === saved.username);
+          if (valid) {
+            startSession(valid);
             return;
           }
         }
-      } catch (e) {
-        localStorage.removeItem(SESSION_KEY);
-      }
+      } catch (e) {}
       document.getElementById('loginScreen').classList.remove('hidden');
       document.getElementById('appShell').classList.add('hidden');
     }
@@ -634,332 +859,208 @@
     function logout() {
       currentUser = null;
       cart = [];
-      localStorage.removeItem(SESSION_KEY);
+      try {
+        localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
       document.getElementById('appShell').classList.add('hidden');
       document.getElementById('loginScreen').classList.remove('hidden');
-      document.getElementById('loginPass').value = '';
-      applyBrandLogo();
-      toast('Sesión cerrada', 'info');
-    }
-
-    function toggleSidebar() {
-      document.getElementById('sidebar').classList.toggle('-translate-x-full');
-      document.getElementById('sidebarOverlay').classList.toggle('hidden');
-    }
-
-    function startApp() {
-      document.getElementById('loginScreen').classList.add('hidden');
-      document.getElementById('appShell').classList.remove('hidden');
-      document.getElementById('sidebarUserName').textContent = currentUser.name;
-      document.getElementById('sidebarUserRole').textContent = currentUser.role === 'admin' ? 'Administrador' : 'Empleado (Ventas)';
-      document.getElementById('mobileRoleBadge').textContent = `${currentUser.name} · ${currentUser.role === 'admin' ? 'Admin' : 'POS'}`;
-      document.getElementById('userAvatar').textContent = currentUser.name.charAt(0).toUpperCase();
-      applyBrandLogo();
-      currentView = 'pos';
-      renderNav();
-      renderView();
+      document.getElementById('loginForm').reset();
     }
 
     function getNavItems() {
       const base = [
-        { id: 'pos', label: 'Ventas / POS', icon: '🛍️', roles: ['admin', 'empleado'] },
-        { id: 'shift', label: 'Cierre de turno', icon: '🧾', roles: ['empleado'] }
+        { id: 'pos', label: 'Ventas / POS', icon: '🛒' },
+        { id: 'shift', label: 'Mi turno hoy', icon: '🧾' }
       ];
-      const adminOnly = [
-        { id: 'catalog', label: 'Inventario / Catálogo', icon: '📦', roles: ['admin'] },
-        { id: 'diary', label: 'Diario por producto', icon: '📋', roles: ['admin'] },
-        { id: 'reports', label: 'Reportería', icon: '📊', roles: ['admin'] },
-        { id: 'accounting', label: 'Contabilidad', icon: '💰', roles: ['admin'] },
-        { id: 'users', label: 'Usuarios', icon: '👥', roles: ['admin'] },
-        { id: 'brand', label: 'Logo y Marca', icon: '🎀', roles: ['admin'] }
-      ];
-      return [...base, ...adminOnly].filter(i => i.roles.includes(currentUser.role));
+      if (currentUser && currentUser.role === 'admin') {
+        return [
+          ...base,
+          { id: 'catalog', label: 'Inventario / Catálogo', icon: '🧁' },
+          { id: 'diary', label: 'Diario por producto', icon: '📒' },
+          { id: 'reports', label: 'Reportería', icon: '📊' },
+          { id: 'accounting', label: 'Contabilidad', icon: '💰' },
+          { id: 'users', label: 'Usuarios', icon: '👥' },
+          { id: 'brand', label: 'Logo y Marca', icon: '🎨' }
+        ];
+      }
+      return base;
     }
 
     function renderNav() {
       const nav = document.getElementById('navMenu');
-      nav.innerHTML = getNavItems().map(item => {
-        const active = item.id === currentView;
-        return `
-          <button onclick="navigate('${item.id}')"
-            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
-              active
-                ? 'bg-fridaPink-500 text-white shadow'
-                : 'text-cream-100/80 hover:bg-white/10 hover:text-white'
-            }">
-            <span class="text-base">${item.icon}</span>
-            <span>${item.label}</span>
-          </button>
-        `;
-      }).join('');
+      const items = getNavItems();
+      nav.innerHTML = items.map(it => `
+        <button onclick="navigate('${it.id}')"
+          class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left ${
+            currentView === it.id
+              ? 'bg-fridaPink-600 text-white shadow'
+              : 'text-cream-100/80 hover:bg-white/10 hover:text-white'
+          }">
+          <span class="text-base">${it.icon}</span>
+          <span>${it.label}</span>
+        </button>
+      `).join('');
     }
 
     function navigate(viewId) {
-      const allowed = getNavItems().map(i => i.id);
-      if (!allowed.includes(viewId)) {
-        toast('No tienes permisos para acceder a este módulo.', 'warning');
-        return;
-      }
       currentView = viewId;
       renderNav();
       renderView();
-      const sb = document.getElementById('sidebar');
-      if (!sb.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
-        toggleSidebar();
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      if (sidebar && !sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
       }
     }
 
-    /*****************************************************************
-     * HELPERS DE CÁLCULO
-     *****************************************************************/
-    function getUnitsSoldByProduct(dateFilter = null) {
-      const map = {};
-      for (const s of db.sales) {
-        if (s.status === 'void') continue;
-        if (dateFilter && s.date !== dateFilter) continue;
-        for (const it of s.items) {
-          map[it.productId] = (map[it.productId] || 0) + Number(it.qty || 0);
-        }
-      }
-      return map;
-    }
-
-    function getDateRangeBounds(range) {
-      const end = todayStr(0);
-      if (range === 'today') return { start: end, end };
-      if (range === '7d') return { start: todayStr(-6), end };
-      if (range === '30d') return { start: todayStr(-29), end };
-      return { start: '0000-01-01', end: '9999-12-31' };
-    }
-
-    function filterByRange(list, dateKey, range) {
-      const { start, end } = getDateRangeBounds(range);
-      return list.filter(x => x[dateKey] >= start && x[dateKey] <= end);
-    }
-
-    function downloadCSV(filename, rows) {
-      const csv = rows.map(row =>
-        row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
-      ).join('\r\n');
-      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      toast(`Archivo ${filename} descargado`, 'success');
-    }
-
-    /*****************************************************************
-     * MODAL GENÉRICO
-     *****************************************************************/
-    function openModal(title, bodyHtml, footerHtml = '', maxWidthClass = 'max-w-lg') {
-      document.getElementById('modalTitle').textContent = title;
-      document.getElementById('modalBody').innerHTML = bodyHtml;
-      document.getElementById('modalFooter').innerHTML = footerHtml || `
-        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 hover:bg-fridaPink-100 text-sm font-semibold text-choco-800">Cerrar</button>
-      `;
-      document.getElementById('modalBox').className = `w-full ${maxWidthClass} bg-white rounded-3xl shadow-2xl border border-fridaPink-100 overflow-hidden max-h-[90vh] flex flex-col`;
-      document.getElementById('modalBackdrop').classList.remove('hidden');
-    }
-
-    function closeModal() {
-      document.getElementById('modalBackdrop').classList.add('hidden');
-    }
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeModal();
-    });
-
-    /*****************************************************************
-     * ENRUTADOR DE VISTAS
-     *****************************************************************/
     function renderView() {
       const titleEl = document.getElementById('pageTitle');
       const subEl = document.getElementById('pageSubtitle');
-      const actionsEl = document.getElementById('topActions');
-      actionsEl.innerHTML = '';
+      const topActions = document.getElementById('topActions');
+      topActions.innerHTML = '';
 
       if (currentView === 'pos') {
         titleEl.textContent = 'Ventas / POS';
-        subEl.textContent = 'Venta libre sin bloqueo de stock · Cada venta suma al diario del día.';
+        subEl.textContent = 'Venta libre sin bloqueo de stock · Selecciona productos para agregar al ticket.';
         renderPOS();
       } else if (currentView === 'shift') {
-        titleEl.textContent = 'Cierre rápido de turno';
-        subEl.textContent = `Resumen de ventas registradas hoy (${todayStr(0)}) por tu usuario.`;
+        titleEl.textContent = 'Mi turno hoy';
+        subEl.textContent = 'Resumen rápido de tus ventas del día.';
         renderShiftSummary();
-      } else if (currentView === 'catalog') {
+      } else if (currentView === 'catalog' && currentUser.role === 'admin') {
         titleEl.textContent = 'Inventario / Catálogo';
-        subEl.textContent = 'Sube fotos reales de tus postres, ajusta precios y consulta unidades vendidas.';
-        actionsEl.innerHTML = `
-          <button onclick="openProductModal()" class="px-4 py-2.5 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold shadow-sm transition">
-            + Nuevo producto
-          </button>
-        `;
+        subEl.textContent = 'Administra productos, precios, costos y fotos reales.';
+        topActions.innerHTML = `<button onclick="openProductModal()" class="px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-xs font-semibold shadow-sm">+ Nuevo producto</button>`;
         renderCatalog();
-      } else if (currentView === 'diary') {
-        titleEl.textContent = 'Diario de Ventas por Producto';
-        subEl.textContent = 'Resumen diario agrupado por producto e historial de tickets emitidos.';
+      } else if (currentView === 'diary' && currentUser.role === 'admin') {
+        titleEl.textContent = 'Diario por producto';
+        subEl.textContent = 'Detalle diario de unidades vendidas y tickets registrados.';
         renderDiary();
-      } else if (currentView === 'reports') {
-        titleEl.textContent = 'Reportería y Analítica';
-        subEl.textContent = 'Indicadores clave, tendencias de venta diaria y productos estrella.';
-        actionsEl.innerHTML = `
-          <button onclick="exportReportCSV()" class="px-4 py-2.5 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-sm font-semibold shadow-sm transition">
-            ⬇ Exportar reporte CSV
-          </button>
-        `;
+      } else if (currentView === 'reports' && currentUser.role === 'admin') {
+        titleEl.textContent = 'Reportería';
+        subEl.textContent = 'Indicadores de ventas, gráficos y exportación a CSV.';
+        topActions.innerHTML = `<button onclick="exportReportCSV()" class="px-4 py-2 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-xs font-semibold shadow-sm">⬇ Exportar CSV</button>`;
         renderReports();
-      } else if (currentView === 'accounting') {
-        titleEl.textContent = 'Módulo Contable';
-        subEl.textContent = 'Ingresos, costos estimados, gastos, utilidad neta y cuadre de caja.';
-        actionsEl.innerHTML = `
-          <button onclick="openExpenseModal()" class="px-4 py-2.5 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold shadow-sm transition">
-            + Registrar gasto
-          </button>
-          <button onclick="exportAccountingCSV()" class="px-4 py-2.5 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-sm font-semibold shadow-sm transition">
-            ⬇ Exportar CSV
-          </button>
-          <button onclick="confirmResetDemo()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold transition">
-            ↺ Restaurar demo
-          </button>
+      } else if (currentView === 'accounting' && currentUser.role === 'admin') {
+        titleEl.textContent = 'Contabilidad';
+        subEl.textContent = 'Ingresos, egresos, utilidad estimada y cuadre por método de pago.';
+        topActions.innerHTML = `
+          <button onclick="openExpenseModal()" class="px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-xs font-semibold shadow-sm">+ Registrar gasto</button>
+          <button onclick="exportAccountingCSV()" class="px-4 py-2 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-xs font-semibold shadow-sm">⬇ Exportar CSV</button>
+          <button onclick="confirmResetDemo()" class="px-3 py-2 rounded-xl bg-cream-100 hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-semibold">↺ Restaurar demo</button>
         `;
         renderAccounting();
-      } else if (currentView === 'users') {
-        titleEl.textContent = 'Gestión de Usuarios';
-        subEl.textContent = 'Administra cuentas de acceso y roles (Admin o Empleado).';
-        actionsEl.innerHTML = `
-          <button onclick="openUserModal()" class="px-4 py-2.5 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold shadow-sm transition">
-            + Nuevo usuario
-          </button>
-        `;
+      } else if (currentView === 'users' && currentUser.role === 'admin') {
+        titleEl.textContent = 'Usuarios y Roles';
+        subEl.textContent = 'Gestiona accesos de administrador y empleado (solo ventas).';
+        topActions.innerHTML = `<button onclick="openUserModal()" class="px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-xs font-semibold shadow-sm">+ Nuevo usuario</button>`;
         renderUsers();
-      } else if (currentView === 'brand') {
+      } else if (currentView === 'brand' && currentUser.role === 'admin') {
         titleEl.textContent = 'Logo y Marca';
-        subEl.textContent = 'Personaliza el logo oficial que aparece en el login, menú lateral y ticket de venta.';
+        subEl.textContent = 'Personaliza el logo de Frida\'s Cake Bakery en todo el sistema.';
         renderBrandSettings();
+      } else {
+        currentView = 'pos';
+        renderPOS();
       }
     }
 
     /*****************************************************************
-     * 1. MÓDULO POS / VENTAS
+     * 1. MÓDULO POS / VENTAS (SIN BLOQUEO DE STOCK)
      *****************************************************************/
     function renderPOS() {
-      const container = document.getElementById('viewContainer');
-      const categories = ['Todas', ...new Set(db.products.map(p => p.category))];
-      const soldToday = getUnitsSoldByProduct(todayStr(0));
-
+      const categories = ['Todas', ...Array.from(new Set(db.products.map(p => p.category)))];
       const filtered = db.products.filter(p => {
-        const okCat = posCategory === 'Todas' || p.category === posCategory;
-        const okSearch = !posSearch || p.name.toLowerCase().includes(posSearch.toLowerCase()) || p.category.toLowerCase().includes(posSearch.toLowerCase());
-        return okCat && okSearch;
+        const matchCat = posCategory === 'Todas' || p.category === posCategory;
+        const matchSearch = !posSearch || p.name.toLowerCase().includes(posSearch.toLowerCase());
+        return matchCat && matchSearch;
       });
 
-      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-      const safeDiscount = Math.max(0, Math.min(Number(posDiscount || 0), subtotal));
+      const subtotal = cart.reduce((sum, it) => sum + Number(it.price) * Number(it.qty), 0);
+      const safeDiscount = Math.min(Math.max(0, Number(posDiscount || 0)), subtotal);
       const total = subtotal - safeDiscount;
 
-      container.innerHTML = `
-        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          <!-- Catálogo con fotos reales -->
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <!-- Catálogo -->
           <div class="xl:col-span-8 space-y-4">
-            <div class="bg-white rounded-2xl border border-fridaPink-200/70 p-4 flex flex-col sm:flex-row gap-3 shadow-xs">
-              <div class="relative flex-1">
-                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-fridaPink-400">🔍</span>
-                <input id="posSearchInput" type="text" value="${escapeHtml(posSearch)}" placeholder="Buscar postre (ej: Tres Leches, Chocoflan, Fresas)..."
-                  oninput="onPosSearch(this.value)"
-                  class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-fridaPink-200 bg-cream-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-fridaPink-300 text-sm" />
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                ${categories.map(cat => `
-                  <button onclick="setPosCategory('${escapeHtml(cat)}')"
-                    class="px-3 py-2 rounded-xl text-xs font-semibold transition ${
-                      posCategory === cat
-                        ? 'bg-choco-900 text-white'
-                        : 'bg-fridaPink-50 hover:bg-fridaPink-100 text-choco-800'
-                    }">${escapeHtml(cat)}</button>
-                `).join('')}
-              </div>
+            <div class="flex flex-col sm:flex-row gap-3">
+              <input id="posSearchInput" type="text" value="${escapeHtml(posSearch)}"
+                oninput="posSearch = this.value; renderPOS(); const el=document.getElementById('posSearchInput'); if(el){el.focus(); el.setSelectionRange(el.value.length,el.value.length);}"
+                placeholder="Buscar pastel, cupcake, fresas..."
+                class="flex-1 px-4 py-2.5 rounded-2xl border border-fridaPink-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${categories.map(cat => `
+                <button onclick="posCategory='${escapeHtml(cat)}'; renderPOS();"
+                  class="px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                    posCategory === cat
+                      ? 'bg-fridaPink-600 text-white shadow-sm'
+                      : 'bg-white border border-fridaPink-200 text-choco-800 hover:bg-fridaPink-50'
+                  }">${escapeHtml(cat)}</button>
+              `).join('')}
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
               ${filtered.length === 0 ? `
-                <div class="col-span-full bg-white rounded-2xl border border-dashed border-fridaPink-300 p-10 text-center text-choco-700/70">
+                <div class="col-span-full bg-white rounded-2xl border border-fridaPink-200 p-8 text-center text-sm text-choco-700/60">
                   No se encontraron productos con ese filtro.
                 </div>
               ` : filtered.map(p => `
-                <button onclick="addToCart('${p.id}')"
-                  class="group bg-white rounded-2xl border border-fridaPink-200/70 hover:border-fridaPink-400 hover:shadow-lg p-3 text-left transition flex flex-col justify-between overflow-hidden">
-                  <div>
-                    <div class="relative mb-3">
-                      ${renderProductImage(p.image, p.name, 'w-full h-40 rounded-xl')}
-                      <span class="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-emerald-700 border border-emerald-200 shadow-xs">
-                        Venta libre
-                      </span>
-                    </div>
-                    <h3 class="font-bold text-choco-900 group-hover:text-fridaPink-600 transition leading-snug text-sm sm:text-base">${escapeHtml(p.name)}</h3>
-                    <p class="text-xs text-choco-700/60 mt-0.5">${escapeHtml(p.category)}</p>
-                  </div>
-                  <div class="mt-3 pt-2.5 border-t border-fridaPink-100 flex items-center justify-between">
-                    <span class="text-base font-extrabold text-choco-900">${fmtL(p.price)}</span>
-                    <span class="text-[11px] text-choco-700/70">Hoy: <strong class="text-fridaPink-600">${soldToday[p.id] || 0}</strong> vend.</span>
+                <button type="button" onclick="addToCart('${p.id}')"
+                  class="group bg-white rounded-2xl border border-fridaPink-200/80 hover:border-fridaPink-400 p-2.5 text-left shadow-xs hover:shadow-md transition flex flex-col">
+                  ${renderProductImage(p.image, p.name, 'w-full h-32 rounded-xl mb-2.5')}
+                  <div class="font-bold text-choco-900 text-sm leading-tight group-hover:text-fridaPink-700 transition">${escapeHtml(p.name)}</div>
+                  <div class="text-[11px] text-choco-700/60 mt-0.5">${escapeHtml(p.category)}</div>
+                  <div class="mt-auto pt-2 flex items-center justify-between">
+                    <span class="font-extrabold text-fridaPink-600 text-sm">${fmtL(p.price)}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-fridaPink-50 text-fridaPink-700 group-hover:bg-fridaPink-600 group-hover:text-white transition">+ Agregar</span>
                   </div>
                 </button>
               `).join('')}
             </div>
           </div>
 
-          <!-- Carrito lateral -->
-          <div class="xl:col-span-4 bg-white rounded-3xl border border-fridaPink-200 shadow-md overflow-hidden sticky top-6">
+          <!-- Carrito / Ticket -->
+          <div class="xl:col-span-4 bg-white rounded-3xl border border-fridaPink-200 shadow-sm overflow-hidden sticky top-6">
             <div class="px-5 py-4 bg-choco-900 text-white flex items-center justify-between">
-              <div class="font-bold flex items-center gap-2">
-                <span>🛒</span> Carrito de venta
-              </div>
-              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-fridaPink-500 text-white">
-                ${cart.reduce((s, i) => s + i.qty, 0)} ítems
-              </span>
+              <div class="font-bold text-sm">Ticket actual</div>
+              ${cart.length ? `<button onclick="clearCart()" class="text-xs text-fridaPink-200 hover:text-white font-semibold">Vaciar</button>` : ''}
             </div>
 
-            <div class="p-4 max-h-[340px] overflow-y-auto divide-y divide-fridaPink-100">
+            <div class="p-4 space-y-3 max-h-[340px] overflow-y-auto">
               ${cart.length === 0 ? `
-                <div class="py-10 text-center text-choco-700/50 text-sm">
-                  Toca cualquier postre para agregarlo al pedido.<br/>
-                  <span class="text-xs">Sin bloqueo de stock: puedes vender la cantidad que necesites.</span>
+                <div class="py-10 text-center text-sm text-choco-700/50">
+                  Agrega productos del catálogo para comenzar la venta.
                 </div>
-              ` : cart.map(item => `
-                <div class="py-3 flex items-center justify-between gap-2">
-                  <div class="min-w-0 flex-1">
-                    <div class="text-sm font-semibold text-choco-900 truncate">${escapeHtml(item.name)}</div>
-                    <div class="text-xs text-choco-700/60">${fmtL(item.price)} c/u</div>
+              ` : cart.map(it => `
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-fridaPink-100 last:border-0">
+                  <div class="min-w-0">
+                    <div class="text-sm font-bold text-choco-900 truncate">${escapeHtml(it.name)}</div>
+                    <div class="text-xs text-choco-700/70">${fmtL(it.price)} c/u</div>
                   </div>
-                  <div class="flex items-center gap-1.5">
-                    <button onclick="updateCartQty('${item.productId}', -1)" class="w-7 h-7 rounded-lg bg-cream-100 hover:bg-fridaPink-100 font-bold text-choco-800">-</button>
-                    <span class="w-7 text-center text-sm font-bold">${item.qty}</span>
-                    <button onclick="updateCartQty('${item.productId}', 1)" class="w-7 h-7 rounded-lg bg-fridaPink-100 hover:bg-fridaPink-200 font-bold text-fridaPink-700">+</button>
-                  </div>
-                  <div class="text-right min-w-[78px]">
-                    <div class="text-sm font-bold text-choco-900">${fmtL(item.price * item.qty)}</div>
-                    <button onclick="removeFromCart('${item.productId}')" class="text-[11px] text-rose-500 hover:underline">Quitar</button>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="updateCartQty('${it.productId}', -1)" class="w-7 h-7 rounded-lg bg-cream-100 hover:bg-fridaPink-100 font-bold text-choco-900">-</button>
+                    <span class="w-6 text-center text-sm font-bold">${it.qty}</span>
+                    <button onclick="updateCartQty('${it.productId}', 1)" class="w-7 h-7 rounded-lg bg-cream-100 hover:bg-fridaPink-100 font-bold text-choco-900">+</button>
                   </div>
                 </div>
               `).join('')}
             </div>
 
-            <div class="p-4 bg-cream-50 border-t border-fridaPink-100 space-y-3">
-              <div class="grid grid-cols-2 gap-2">
+            <div class="p-5 border-t border-fridaPink-100 bg-cream-50/70 space-y-3">
+              <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-[11px] font-semibold text-choco-700/70 uppercase mb-1">Descuento (L.)</label>
-                  <input type="number" min="0" step="0.01" value="${posDiscount}"
-                    oninput="posDiscount = Number(this.value || 0); updateCartTotalsOnly();"
-                    class="w-full px-3 py-2 rounded-xl border border-fridaPink-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+                  <label class="block text-[11px] font-semibold text-choco-700 uppercase mb-1">Descuento (L.)</label>
+                  <input type="number" min="0" step="0.01" value="${posDiscount || ''}" placeholder="0.00"
+                    onchange="posDiscount = Number(this.value) || 0; renderPOS();"
+                    class="w-full px-3 py-2 rounded-xl border border-fridaPink-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
                 </div>
                 <div>
-                  <label class="block text-[11px] font-semibold text-choco-700/70 uppercase mb-1">Método de pago</label>
-                  <select onchange="posPayment = this.value"
-                    class="w-full px-3 py-2 rounded-xl border border-fridaPink-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-fridaPink-300">
+                  <label class="block text-[11px] font-semibold text-choco-700 uppercase mb-1">Método pago</label>
+                  <select onchange="posPayment = this.value;"
+                    class="w-full px-3 py-2 rounded-xl border border-fridaPink-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300">
                     <option ${posPayment === 'Efectivo' ? 'selected' : ''}>Efectivo</option>
                     <option ${posPayment === 'Transferencia' ? 'selected' : ''}>Transferencia</option>
                     <option ${posPayment === 'Tarjeta' ? 'selected' : ''}>Tarjeta</option>
@@ -967,81 +1068,44 @@
                 </div>
               </div>
 
-              <div class="space-y-1 text-sm pt-2 border-t border-fridaPink-200/70">
-                <div class="flex justify-between text-choco-700">
-                  <span>Subtotal</span>
-                  <span id="cartSubtotal">${fmtL(subtotal)}</span>
-                </div>
-                <div class="flex justify-between text-choco-700">
-                  <span>Descuento</span>
-                  <span id="cartDiscount">- ${fmtL(safeDiscount)}</span>
-                </div>
+              <div class="space-y-1 text-sm pt-2 border-t border-fridaPink-200/60">
+                <div class="flex justify-between text-choco-700"><span>Subtotal</span><span>${fmtL(subtotal)}</span></div>
+                <div class="flex justify-between text-choco-700"><span>Descuento</span><span>- ${fmtL(safeDiscount)}</span></div>
                 <div class="flex justify-between text-lg font-extrabold text-choco-900 pt-1">
-                  <span>Total a cobrar</span>
-                  <span id="cartTotal" class="text-fridaPink-600">${fmtL(total)}</span>
+                  <span>TOTAL</span>
+                  <span class="text-fridaPink-600">${fmtL(total)}</span>
                 </div>
               </div>
 
-              <div class="grid grid-cols-3 gap-2 pt-1">
-                <button onclick="clearCart()" class="col-span-1 py-3 rounded-xl bg-white hover:bg-cream-100 border border-fridaPink-200 text-xs font-semibold text-choco-700">
-                  Limpiar
-                </button>
-                <button onclick="completeSale()" class="col-span-2 py-3 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-bold shadow transition">
-                  Cobrar y emitir ticket
-                </button>
-              </div>
+              <button onclick="checkoutSale()" ${cart.length === 0 ? 'disabled' : ''}
+                class="w-full py-3 rounded-2xl font-bold text-white shadow-md transition ${
+                  cart.length === 0 ? 'bg-fridaPink-200 cursor-not-allowed' : 'bg-fridaPink-600 hover:bg-fridaPink-700'
+                }">
+                Cobrar y generar ticket
+              </button>
             </div>
           </div>
         </div>
       `;
     }
 
-    function updateCartTotalsOnly() {
-      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-      const safeDiscount = Math.max(0, Math.min(Number(posDiscount || 0), subtotal));
-      const total = subtotal - safeDiscount;
-      const elSub = document.getElementById('cartSubtotal');
-      const elDis = document.getElementById('cartDiscount');
-      const elTot = document.getElementById('cartTotal');
-      if (elSub) elSub.textContent = fmtL(subtotal);
-      if (elDis) elDis.textContent = `- ${fmtL(safeDiscount)}`;
-      if (elTot) elTot.textContent = fmtL(total);
-    }
-
-    function onPosSearch(val) {
-      posSearch = val;
-      renderPOS();
-      const input = document.getElementById('posSearchInput');
-      if (input) {
-        input.focus();
-        input.setSelectionRange(val.length, val.length);
-      }
-    }
-
-    function setPosCategory(cat) {
-      posCategory = cat;
-      renderPOS();
-    }
-
     function addToCart(productId) {
-      const prod = db.products.find(p => p.id === productId);
-      if (!prod) return;
-      const existing = cart.find(c => c.productId === productId);
-      if (existing) existing.qty += 1;
-      else cart.push({ productId: prod.id, name: prod.name, price: Number(prod.price), cost: Number(prod.cost || 0), qty: 1 });
+      const p = db.products.find(x => x.id === productId);
+      if (!p) return;
+      const existing = cart.find(x => x.productId === productId);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({ productId: p.id, name: p.name, qty: 1, price: Number(p.price), cost: Number(p.cost || 0) });
+      }
       renderPOS();
     }
 
     function updateCartQty(productId, delta) {
-      const item = cart.find(c => c.productId === productId);
-      if (!item) return;
-      item.qty += delta;
-      if (item.qty <= 0) cart = cart.filter(c => c.productId !== productId);
-      renderPOS();
-    }
-
-    function removeFromCart(productId) {
-      cart = cart.filter(c => c.productId !== productId);
+      const idx = cart.findIndex(x => x.productId === productId);
+      if (idx < 0) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
       renderPOS();
     }
 
@@ -1051,30 +1115,29 @@
       renderPOS();
     }
 
-    function completeSale() {
-      if (cart.length === 0) {
-        toast('Agrega al menos un producto al carrito.', 'warning');
+    function checkoutSale() {
+      if (!cart.length) {
+        toast('Agrega al menos un producto al ticket.', 'warning');
         return;
       }
-      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-      const discount = Math.max(0, Math.min(Number(posDiscount || 0), subtotal));
+      const subtotal = cart.reduce((sum, it) => sum + Number(it.price) * Number(it.qty), 0);
+      const discount = Math.min(Math.max(0, Number(posDiscount || 0)), subtotal);
       const total = subtotal - discount;
-      const totalCost = cart.reduce((sum, i) => sum + i.cost * i.qty, 0);
-
-      const ticketNum = `T-${String(db.nextTicket++).padStart(4, '0')}`;
+      const totalCost = cart.reduce((sum, it) => sum + Number(it.cost || 0) * Number(it.qty), 0);
+      const ticketNum = 'T-' + String(db.nextTicket++).padStart(4, '0');
       const sale = {
-        id: uid('sale'),
+        id: uid('s'),
         ticketNumber: ticketNum,
         date: todayStr(0),
         createdAt: new Date().toISOString(),
-        cashier: currentUser.username,
-        paymentMethod: posPayment,
+        cashier: currentUser ? currentUser.username : 'empleado',
+        paymentMethod: posPayment || 'Efectivo',
         discount,
         subtotal,
         total,
         totalCost,
         status: 'active',
-        items: cart.map(i => ({ ...i }))
+        items: cart.map(it => ({ ...it }))
       };
 
       db.sales.unshift(sale);
@@ -1087,6 +1150,7 @@
     }
 
     function showTicketModal(sale) {
+      window.__lastTicketSale = sale;
       const logoSrc = getLogoSrc();
       const body = `
         <div id="printableTicket" class="bg-white border border-dashed border-fridaPink-300 rounded-2xl p-5 font-mono text-xs text-choco-900 max-w-sm mx-auto">
@@ -1133,10 +1197,135 @@
         </div>
       `;
       const footer = `
-        <button onclick="window.print()" class="no-print px-4 py-2 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-sm font-semibold">🖨 Imprimir ticket</button>
+        <button onclick="downloadTicketPDF(window.__lastTicketSale)" class="no-print px-4 py-2 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-sm font-semibold">📄 Descargar Ticket PDF</button>
+        <button onclick="window.print()" class="no-print px-4 py-2 rounded-xl bg-cream-100 hover:bg-fridaPink-100 text-choco-900 text-sm font-semibold">🖨 Imprimir</button>
         <button onclick="closeModal()" class="no-print px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold">Listo</button>
       `;
       openModal(`Ticket ${sale.ticketNumber}`, body, footer, 'max-w-md');
+    }
+
+    function downloadTicketPDF(sale) {
+      if (!sale) return;
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        toast('Cargando generador PDF, intenta de nuevo en un segundo.', 'warning');
+        return;
+      }
+      const { jsPDF } = window.jspdf;
+      const itemsHeight = (sale.items ? sale.items.length : 1) * 7;
+      const totalHeight = Math.max(115, 78 + itemsHeight + 30);
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: [80, totalHeight]
+      });
+
+      let y = 10;
+      const centerX = 40;
+
+      // Encabezado
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.setTextColor(45, 22, 18);
+      doc.text("Frida's Cake Bakery", centerX, y, { align: 'center' });
+      y += 5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(200, 43, 98);
+      doc.text('SINCE 2014 · Repostería con Amor', centerX, y, { align: 'center' });
+      y += 4;
+
+      doc.setTextColor(92, 52, 43);
+      doc.text('Tel. 89126012', centerX, y, { align: 'center' });
+      y += 4;
+
+      doc.setDrawColor(230, 180, 200);
+      doc.setLineDashPattern([1, 1], 0);
+      doc.line(5, y, 75, y);
+      y += 5;
+
+      // Metadatos del ticket
+      doc.setFontSize(8);
+      doc.setTextColor(30, 30, 30);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`Ticket: ${sale.ticketNumber}`, 6, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text(`Pago: ${sale.paymentMethod}`, 74, y, { align: 'right' });
+      y += 4.5;
+
+      doc.text(`Fecha: ${sale.date} ${timeStr(sale.createdAt)}`, 6, y);
+      y += 4.5;
+      doc.text(`Cajero: ${sale.cashier}`, 6, y);
+      y += 4;
+
+      if (sale.status === 'void') {
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(190, 20, 60);
+        doc.text('*** VENTA ANULADA ***', centerX, y, { align: 'center' });
+        doc.setTextColor(30, 30, 30);
+        y += 4;
+      }
+
+      doc.line(5, y, 75, y);
+      y += 5;
+
+      // Encabezado de tabla
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.text('Cant', 6, y);
+      doc.text('Producto', 16, y);
+      doc.text('P.U.', 54, y, { align: 'right' });
+      doc.text('Importe', 74, y, { align: 'right' });
+      y += 3;
+      doc.setLineDashPattern([], 0);
+      doc.line(5, y, 75, y);
+      y += 4.5;
+
+      // Productos
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      for (const it of sale.items) {
+        const lineName = String(it.name || '').slice(0, 20);
+        doc.text(`${it.qty}x`, 6, y);
+        doc.text(lineName, 16, y);
+        doc.text(`L.${Number(it.price).toFixed(2)}`, 54, y, { align: 'right' });
+        doc.text(`L.${(Number(it.price) * Number(it.qty)).toFixed(2)}`, 74, y, { align: 'right' });
+        y += 5.2;
+      }
+
+      doc.setLineDashPattern([1, 1], 0);
+      doc.line(5, y, 75, y);
+      y += 5;
+
+      // Totales
+      doc.setFontSize(8);
+      doc.text('Subtotal:', 42, y, { align: 'right' });
+      doc.text(fmtL(sale.subtotal), 74, y, { align: 'right' });
+      y += 4.5;
+
+      doc.text('Descuento:', 42, y, { align: 'right' });
+      doc.text(`- ${fmtL(sale.discount)}`, 74, y, { align: 'right' });
+      y += 5.5;
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10.5);
+      doc.setTextColor(45, 22, 18);
+      doc.text('TOTAL:', 42, y, { align: 'right' });
+      doc.setTextColor(200, 43, 98);
+      doc.text(fmtL(sale.total), 74, y, { align: 'right' });
+      y += 7;
+
+      // Pie de página
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7.5);
+      doc.setTextColor(92, 52, 43);
+      doc.text('¡Gracias por tu dulce preferencia!', centerX, y, { align: 'center' });
+      y += 4;
+      doc.text('Frida\'s Cake Bakery · Tel. 89126012', centerX, y, { align: 'center' });
+
+      const filename = `Ticket_${sale.ticketNumber}_FridasCakeBakery.pdf`;
+      doc.save(filename);
+      toast(`Ticket ${sale.ticketNumber} descargado en PDF`, 'success');
     }
 
     /*****************************************************************
