@@ -1,0 +1,2028 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frida's Cake Bakery · Mini Web Admin</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN para gráficos interactivos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            fridaPink: {
+              50: '#fff5f8',
+              100: '#ffe4ed',
+              200: '#fecadd',
+              300: '#fda0bf',
+              400: '#f46d9a',
+              500: '#e24379',
+              600: '#c82b62',
+              700: '#a61f4e',
+            },
+            cream: {
+              50: '#fffdf9',
+              100: '#fcf6ec',
+              200: '#f5ead6',
+            },
+            choco: {
+              700: '#5c342b',
+              800: '#45241d',
+              900: '#2d1612',
+            },
+            goldSoft: {
+              400: '#d8b46c',
+              500: '#c49a45',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    /* Impresión enfocada únicamente en el ticket */
+    @media print {
+      body * { visibility: hidden !important; }
+      #printableTicket, #printableTicket * { visibility: visible !important; }
+      #printableTicket {
+        position: fixed !important;
+        left: 0; top: 0; width: 100%;
+        background: #fff !important;
+        color: #000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 16px !important;
+      }
+      .no-print { display: none !important; }
+    }
+    /* Scrollbars sutiles */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #fffdf9; }
+    ::-webkit-scrollbar-thumb { background: #fecadd; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #f46d9a; }
+  </style>
+</head>
+<body class="bg-cream-50 text-choco-900 antialiased min-h-screen">
+
+  <!-- ========================= -->
+  <!-- PANTALLA DE LOGIN         -->
+  <!-- ========================= -->
+  <div id="loginScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-fridaPink-50 via-cream-50 to-fridaPink-100">
+    <div class="w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-fridaPink-200/70 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+      <!-- Panel visual decorativo con truck.jpg -->
+      <div class="hidden md:flex md:col-span-5 relative bg-choco-900 text-white flex-col justify-between p-6 overflow-hidden">
+        <img src="truck.jpg" alt="Frida's Cake Bakery Food Truck"
+          onerror="this.style.display='none'; document.getElementById('truckFallback').classList.remove('hidden');"
+          class="absolute inset-0 w-full h-full object-cover opacity-80" />
+        <div id="truckFallback" class="hidden absolute inset-0 bg-gradient-to-br from-fridaPink-500 via-fridaPink-700 to-choco-900"></div>
+        <div class="absolute inset-0 bg-gradient-to-t from-choco-900/95 via-choco-900/40 to-choco-900/20"></div>
+
+        <div class="relative z-10">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-white/20 backdrop-blur-sm border border-white/30 text-white">
+            ✨ SINCE 2014
+          </span>
+        </div>
+
+        <div class="relative z-10 space-y-2">
+          <h2 class="text-2xl font-extrabold leading-tight">Frida's Cake Bakery</h2>
+          <p class="text-xs text-fridaPink-100 leading-relaxed">
+            Repostería con Amor · Control de ventas diarias, catálogo con fotos reales, reportería y contabilidad en Lempiras (L.).
+          </p>
+          <div class="pt-2 text-xs font-semibold text-goldSoft-400">
+            📞 Tel. 89126012
+          </div>
+        </div>
+      </div>
+
+      <!-- Formulario de Login -->
+      <div class="md:col-span-7 p-6 sm:p-9 flex flex-col justify-center bg-cream-50/40">
+        <div class="flex flex-col items-center text-center mb-6">
+          <div class="w-24 h-24 rounded-full bg-white shadow-lg border-2 border-fridaPink-200 p-1 flex items-center justify-center overflow-hidden mb-3">
+            <img id="loginLogoImg" src="logo.jpg" alt="Logo Frida's Cake Bakery"
+              onerror="this.style.display='none'; document.getElementById('loginLogoFallback').classList.remove('hidden');"
+              class="w-full h-full object-cover rounded-full" />
+            <div id="loginLogoFallback" class="hidden w-full h-full rounded-full bg-gradient-to-br from-fridaPink-400 to-fridaPink-600 text-white flex flex-col items-center justify-center font-extrabold text-xs leading-tight">
+              <span class="text-2xl">🎂</span>
+              <span>FRIDA'S</span>
+            </div>
+          </div>
+          <h1 class="text-2xl font-extrabold text-choco-900 tracking-tight">Frida's Cake Bakery</h1>
+          <p class="text-xs font-semibold uppercase tracking-widest text-fridaPink-600 mt-0.5">SINCE 2014 · Tel. 89126012</p>
+          <p class="text-sm text-choco-700/80 mt-1">Repostería con Amor · Mini Web Admin</p>
+        </div>
+
+        <form id="loginForm" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase tracking-wider mb-1.5">Usuario</label>
+            <input id="loginUser" type="text" required autocomplete="username" placeholder="Ej: admin o empleado"
+              class="w-full px-4 py-3 rounded-xl border border-fridaPink-200 bg-white focus:outline-none focus:ring-2 focus:ring-fridaPink-300 focus:border-fridaPink-500 transition text-choco-900" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase tracking-wider mb-1.5">Contraseña</label>
+            <input id="loginPass" type="password" required autocomplete="current-password" placeholder="••••••••"
+              class="w-full px-4 py-3 rounded-xl border border-fridaPink-200 bg-white focus:outline-none focus:ring-2 focus:ring-fridaPink-300 focus:border-fridaPink-500 transition text-choco-900" />
+          </div>
+          <p id="loginError" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-choco-900 hover:bg-fridaPink-600 text-white font-semibold shadow-md transition duration-200">
+            Iniciar sesión
+          </button>
+        </form>
+
+        <!-- Accesos de prueba -->
+        <div class="mt-6 pt-5 border-t border-fridaPink-100">
+          <p class="text-[11px] font-semibold uppercase tracking-wider text-choco-700/60 text-center mb-2.5">Accesos de prueba (clic para autocompletar)</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" onclick="fillDemoLogin('admin','admin123')"
+              class="p-2.5 rounded-xl bg-fridaPink-50 hover:bg-fridaPink-100 border border-fridaPink-200 text-left transition">
+              <div class="text-xs font-bold text-fridaPink-700">Admin (Acceso Total)</div>
+              <div class="text-[11px] text-choco-700">admin / admin123</div>
+            </button>
+            <button type="button" onclick="fillDemoLogin('empleado','ventas123')"
+              class="p-2.5 rounded-xl bg-cream-100 hover:bg-cream-200 border border-cream-200 text-left transition">
+              <div class="text-xs font-bold text-choco-900">Empleado (Solo POS)</div>
+              <div class="text-[11px] text-choco-700">empleado / ventas123</div>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================= -->
+  <!-- APLICACIÓN PRINCIPAL      -->
+  <!-- ========================= -->
+  <div id="appShell" class="hidden min-h-screen flex flex-col lg:flex-row">
+    <!-- Barra superior móvil -->
+    <header class="lg:hidden bg-white border-b border-fridaPink-200 px-4 py-3 flex items-center justify-between sticky top-0 z-30">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-full overflow-hidden border border-fridaPink-200 bg-fridaPink-50 flex items-center justify-center shrink-0">
+          <img id="mobileLogoImg" src="logo.jpg" alt="Frida's"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+            class="w-full h-full object-cover" />
+          <span class="hidden text-lg">🎂</span>
+        </div>
+        <div>
+          <div class="font-bold text-choco-900 leading-tight text-sm">Frida's Cake Bakery</div>
+          <div id="mobileRoleBadge" class="text-[11px] text-fridaPink-600 font-medium"></div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="logout()" class="px-3 py-1.5 rounded-lg bg-cream-100 hover:bg-fridaPink-100 text-xs font-semibold text-choco-800">Salir</button>
+        <button onclick="toggleSidebar()" class="p-2 rounded-lg bg-choco-900 text-white text-sm" aria-label="Abrir menú">☰</button>
+      </div>
+    </header>
+
+    <!-- Overlay móvil -->
+    <div id="sidebarOverlay" onclick="toggleSidebar()" class="hidden fixed inset-0 bg-choco-900/40 z-30 lg:hidden"></div>
+
+    <!-- Sidebar lateral -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 h-screen w-64 bg-choco-900 text-cream-50 flex flex-col z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200 shrink-0 shadow-xl">
+      <div class="p-5 border-b border-white/10 flex items-center gap-3">
+        <div class="w-12 h-12 rounded-full bg-white p-0.5 overflow-hidden border-2 border-fridaPink-300 shrink-0 flex items-center justify-center">
+          <img id="sidebarLogoImg" src="logo.jpg" alt="Logo Frida's"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+            class="w-full h-full object-cover rounded-full" />
+          <span class="hidden text-2xl">🎂</span>
+        </div>
+        <div class="min-w-0">
+          <h2 class="font-bold text-white leading-tight text-sm truncate">Frida's Cake Bakery</h2>
+          <p class="text-[10px] text-fridaPink-200 uppercase tracking-wider">SINCE 2014 · Tel. 89126012</p>
+        </div>
+      </div>
+
+      <nav id="navMenu" class="flex-1 p-3 space-y-1 overflow-y-auto"></nav>
+
+      <div class="p-4 border-t border-white/10 bg-black/20">
+        <div class="flex items-center gap-3 mb-3">
+          <div id="userAvatar" class="w-9 h-9 rounded-full bg-fridaPink-500/25 text-fridaPink-200 border border-fridaPink-400/40 flex items-center justify-center font-bold text-sm">A</div>
+          <div class="min-w-0">
+            <div id="sidebarUserName" class="text-sm font-semibold text-white truncate">Admin</div>
+            <div id="sidebarUserRole" class="text-[11px] text-goldSoft-400 uppercase tracking-wider">Administrador</div>
+          </div>
+        </div>
+        <button onclick="logout()" class="w-full py-2 px-3 rounded-xl bg-white/10 hover:bg-fridaPink-600 text-xs font-semibold text-white transition">
+          Cerrar sesión / Cambiar usuario
+        </button>
+      </div>
+    </aside>
+
+    <!-- Contenido principal -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1600px] w-full mx-auto">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+        <div>
+          <h1 id="pageTitle" class="text-2xl font-extrabold text-choco-900 tracking-tight">Ventas / POS</h1>
+          <p id="pageSubtitle" class="text-sm text-choco-700/75">Repostería con Amor · Todas las cifras están en Lempiras (L.).</p>
+        </div>
+        <div id="topActions" class="flex flex-wrap items-center gap-2"></div>
+      </div>
+
+      <section id="viewContainer"></section>
+    </main>
+  </div>
+
+  <!-- ========================= -->
+  <!-- MODAL GENÉRICO            -->
+  <!-- ========================= -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 bg-choco-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div id="modalBox" class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-fridaPink-100 overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-fridaPink-100 bg-cream-50 flex items-center justify-between">
+        <h3 id="modalTitle" class="text-lg font-bold text-choco-900">Modal</h3>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-full hover:bg-fridaPink-100 text-choco-700 flex items-center justify-center text-lg">×</button>
+      </div>
+      <div id="modalBody" class="p-6 overflow-y-auto flex-1"></div>
+      <div id="modalFooter" class="px-6 py-4 border-t border-fridaPink-100 bg-cream-50 flex items-center justify-end gap-2"></div>
+    </div>
+  </div>
+
+  <!-- ========================= -->
+  <!-- TOAST / NOTIFICACIONES    -->
+  <!-- ========================= -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ========================= -->
+  <!-- LÓGICA DE LA APLICACIÓN   -->
+  <!-- ========================= -->
+  <script>
+    /*****************************************************************
+     * CONFIGURACIÓN Y UTILIDADES
+     *****************************************************************/
+    const STORAGE_KEY = 'fridas_cake_bakery_v2';
+    const SESSION_KEY = 'fridas_cake_bakery_session_v2';
+    const DEFAULT_LOGO = 'logo.jpg';
+
+    let chartSalesByDay = null;
+    let chartTopProducts = null;
+
+    let db = null;
+    let currentUser = null;
+    let currentView = 'pos';
+    let cart = [];
+    let posCategory = 'Todas';
+    let posSearch = '';
+    let posDiscount = 0;
+    let posPayment = 'Efectivo';
+    let reportRange = '7d';
+    let acctRange = '30d';
+    let diaryDate = todayStr(0);
+    let diaryProductFilter = 'ALL';
+
+    // Variable temporal para la imagen en el modal de producto
+    let tempProductImage = '';
+
+    function fmtL(amount) {
+      const n = Number(amount || 0);
+      return 'L. ' + n.toLocaleString('es-HN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function todayStr(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function timeStr(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      return d.toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function toast(msg, type = 'success') {
+      const colors = {
+        success: 'bg-emerald-700 text-white',
+        error: 'bg-rose-700 text-white',
+        info: 'bg-choco-900 text-white',
+        warning: 'bg-amber-500 text-choco-900'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl shadow-lg text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById('toastContainer').appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(8px)';
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    // Compresión automática de imagen usando Canvas para cuidar localStorage
+    function compressImageFile(file, maxSize = 640, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('No se pudo leer el archivo'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Formato de imagen inválido'));
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxSize || h > maxSize) {
+              if (w >= h) {
+                h = Math.round((h * maxSize) / w);
+                w = maxSize;
+              } else {
+                w = Math.round((w * maxSize) / h);
+                h = maxSize;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // Obtener logo activo (personalizado o logo.jpg por defecto)
+    function getLogoSrc() {
+      return (db && db.brand && db.brand.logo) ? db.brand.logo : DEFAULT_LOGO;
+    }
+
+    function applyBrandLogo() {
+      const src = getLogoSrc();
+      const ids = ['loginLogoImg', 'mobileLogoImg', 'sidebarLogoImg'];
+      ids.forEach(id => {
+        const img = document.getElementById(id);
+        if (img) {
+          img.style.display = 'block';
+          if (img.nextElementSibling) img.nextElementSibling.classList.add('hidden');
+          img.src = src;
+        }
+      });
+    }
+
+    // Renderizar imagen de producto con fallback elegante
+    function renderProductImage(image, name, className = 'w-full h-36 object-cover rounded-xl') {
+      const safeName = escapeHtml(name || "Frida's Cake Bakery");
+      const safeSrc = escapeHtml(image || '');
+      const fallbackHtml = `
+        <div class="w-full h-full bg-gradient-to-br from-fridaPink-50 to-cream-100 border border-fridaPink-200/70 flex flex-col items-center justify-center p-2 text-center">
+          <span class="text-2xl opacity-75">🧁</span>
+          <span class="text-[10px] font-bold text-fridaPink-700 leading-tight mt-1 line-clamp-2">Frida's Cake Bakery</span>
+        </div>
+      `;
+      if (!safeSrc) {
+        return `<div class="${className} overflow-hidden">${fallbackHtml}</div>`;
+      }
+      return `
+        <div class="${className} overflow-hidden relative bg-cream-100">
+          <img src="${safeSrc}" alt="${safeName}"
+            onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+            class="w-full h-full object-cover" />
+          <div class="hidden w-full h-full bg-gradient-to-br from-fridaPink-50 to-cream-100 flex flex-col items-center justify-center p-2 text-center">
+            <span class="text-2xl opacity-75">🧁</span>
+            <span class="text-[10px] font-bold text-fridaPink-700 leading-tight mt-1">Frida's Cake Bakery</span>
+          </div>
+        </div>
+      `;
+    }
+
+    /*****************************************************************
+     * DATOS INICIALES (DEMO) — FRIDA'S CAKE BAKERY
+     *****************************************************************/
+    function buildSeedData() {
+      const d0 = todayStr(0);
+      const d1 = todayStr(-1);
+      const d2 = todayStr(-2);
+      const d3 = todayStr(-3);
+      const d5 = todayStr(-5);
+
+      const products = [
+        { id: 'p1', name: 'Chocoflan', category: 'Pasteles', price: 110, cost: 45, freeSale: true, image: 'chocoflan.jpg' },
+        { id: 'p2', name: 'Cupcake Oreo', category: 'Cupcakes', price: 55, cost: 20, freeSale: true, image: 'cupcake-oreo.jpg' },
+        { id: 'p3', name: 'Fresas con Almendras', category: 'Vasos y Fresas', price: 120, cost: 52, freeSale: true, image: 'fresas-almendras.jpg' },
+        { id: 'p4', name: 'Fresas con Oreo', category: 'Vasos y Fresas', price: 120, cost: 50, freeSale: true, image: 'fresas-oreo.jpg' },
+        { id: 'p5', name: 'Fresidonas', category: 'Especialidades', price: 135, cost: 58, freeSale: true, image: 'fresidonas.jpg' },
+        { id: 'p6', name: 'Pastel de Chocolate', category: 'Pasteles', price: 130, cost: 55, freeSale: true, image: 'pastel-chocolate.jpg' },
+        { id: 'p7', name: 'Vasos de Tres Leches', category: 'Vasos y Fresas', price: 95, cost: 38, freeSale: true, image: 'vasos-tres-leches.jpg' }
+      ];
+
+      const users = [
+        { id: 'u1', username: 'admin', password: 'admin123', name: 'Administrador Frida\'s', role: 'admin' },
+        { id: 'u2', username: 'empleado', password: 'ventas123', name: 'Cajero / Ventas', role: 'empleado' }
+      ];
+
+      const sales = [
+        {
+          id: 's_1001',
+          ticketNumber: 'T-0001',
+          date: d5,
+          createdAt: `${d5}T15:10:00`,
+          cashier: 'empleado',
+          paymentMethod: 'Efectivo',
+          discount: 0,
+          subtotal: 285,
+          total: 285,
+          totalCost: 114,
+          status: 'active',
+          items: [
+            { productId: 'p7', name: 'Vasos de Tres Leches', qty: 3, price: 95, cost: 38 }
+          ]
+        },
+        {
+          id: 's_1002',
+          ticketNumber: 'T-0002',
+          date: d3,
+          createdAt: `${d3}T17:40:00`,
+          cashier: 'empleado',
+          paymentMethod: 'Transferencia',
+          discount: 15,
+          subtotal: 375,
+          total: 360,
+          totalCost: 160,
+          status: 'active',
+          items: [
+            { productId: 'p3', name: 'Fresas con Almendras', qty: 2, price: 120, cost: 52 },
+            { productId: 'p5', name: 'Fresidonas', qty: 1, price: 135, cost: 58 }
+          ]
+        },
+        {
+          id: 's_1003',
+          ticketNumber: 'T-0003',
+          date: d2,
+          createdAt: `${d2}T18:20:00`,
+          cashier: 'admin',
+          paymentMethod: 'Tarjeta',
+          discount: 0,
+          subtotal: 330,
+          total: 330,
+          totalCost: 125,
+          status: 'active',
+          items: [
+            { productId: 'p2', name: 'Cupcake Oreo', qty: 4, price: 55, cost: 20 },
+            { productId: 'p1', name: 'Chocoflan', qty: 1, price: 110, cost: 45 }
+          ]
+        },
+        {
+          id: 's_1004',
+          ticketNumber: 'T-0004',
+          date: d1,
+          createdAt: `${d1}T19:05:00`,
+          cashier: 'empleado',
+          paymentMethod: 'Efectivo',
+          discount: 0,
+          subtotal: 380,
+          total: 380,
+          totalCost: 160,
+          status: 'active',
+          items: [
+            { productId: 'p6', name: 'Pastel de Chocolate', qty: 2, price: 130, cost: 55 },
+            { productId: 'p4', name: 'Fresas con Oreo', qty: 1, price: 120, cost: 50 }
+          ]
+        },
+        {
+          id: 's_1005',
+          ticketNumber: 'T-0005',
+          date: d0,
+          createdAt: `${d0}T16:30:00`,
+          cashier: 'empleado',
+          paymentMethod: 'Efectivo',
+          discount: 0,
+          subtotal: 285,
+          total: 285,
+          totalCost: 114,
+          status: 'active',
+          items: [
+            { productId: 'p7', name: 'Vasos de Tres Leches', qty: 3, price: 95, cost: 38 }
+          ]
+        },
+        {
+          id: 's_1006',
+          ticketNumber: 'T-0006',
+          date: d0,
+          createdAt: `${d0}T19:15:00`,
+          cashier: 'empleado',
+          paymentMethod: 'Transferencia',
+          discount: 10,
+          subtotal: 365,
+          total: 355,
+          totalCost: 153,
+          status: 'active',
+          items: [
+            { productId: 'p5', name: 'Fresidonas', qty: 1, price: 135, cost: 58 },
+            { productId: 'p1', name: 'Chocoflan', qty: 1, price: 110, cost: 45 },
+            { productId: 'p4', name: 'Fresas con Oreo', qty: 1, price: 120, cost: 50 }
+          ]
+        }
+      ];
+
+      const expenses = [
+        { id: 'e1', date: d3, category: 'Insumos', description: 'Fresas frescas, leche condensada, evaporada y almendras', amount: 980 },
+        { id: 'e2', date: d1, category: 'Empaques', description: 'Vasos con domo, cajas para fresidonas y servilletas', amount: 420 },
+        { id: 'e3', date: d0, category: 'Gas/Servicios', description: 'Gas y energía del food truck', amount: 260 }
+      ];
+
+      return {
+        brand: {
+          name: "Frida's Cake Bakery",
+          tagline: 'SINCE 2014 · Repostería con Amor',
+          phone: '89126012',
+          logo: DEFAULT_LOGO
+        },
+        nextTicket: 7,
+        users,
+        products,
+        sales,
+        expenses
+      };
+    }
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          db = JSON.parse(raw);
+          if (!db.brand) db.brand = { name: "Frida's Cake Bakery", tagline: 'SINCE 2014 · Repostería con Amor', phone: '89126012', logo: DEFAULT_LOGO };
+          if (!db.users || !db.products || !db.sales || !db.expenses) throw new Error('Estructura inválida');
+          return;
+        }
+      } catch (e) {
+        console.warn('Reiniciando DB local:', e);
+      }
+      db = buildSeedData();
+      saveDB();
+    }
+
+    function saveDB() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        return true;
+      } catch (e) {
+        toast('Almacenamiento lleno. Intenta usar imágenes más pequeñas o eliminar fotos antiguas.', 'error');
+        return false;
+      }
+    }
+
+    /*****************************************************************
+     * AUTENTICACIÓN Y ROLES
+     *****************************************************************/
+    function fillDemoLogin(u, p) {
+      document.getElementById('loginUser').value = u;
+      document.getElementById('loginPass').value = p;
+      document.getElementById('loginError').classList.add('hidden');
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value;
+      const found = db.users.find(x => x.username.toLowerCase() === u.toLowerCase() && x.password === p);
+      const errEl = document.getElementById('loginError');
+
+      if (!found) {
+        errEl.textContent = 'Usuario o contraseña incorrectos.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      errEl.classList.add('hidden');
+      currentUser = { id: found.id, username: found.username, name: found.name, role: found.role };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+      startApp();
+      toast(`¡Bienvenido a Frida's Cake Bakery, ${currentUser.name}!`, 'success');
+    });
+
+    function restoreSession() {
+      applyBrandLogo();
+      try {
+        const raw = localStorage.getItem(SESSION_KEY);
+        if (raw) {
+          const sess = JSON.parse(raw);
+          const stillExists = db.users.find(u => u.username === sess.username);
+          if (stillExists) {
+            currentUser = { id: stillExists.id, username: stillExists.username, name: stillExists.name, role: stillExists.role };
+            startApp();
+            return;
+          }
+        }
+      } catch (e) {
+        localStorage.removeItem(SESSION_KEY);
+      }
+      document.getElementById('loginScreen').classList.remove('hidden');
+      document.getElementById('appShell').classList.add('hidden');
+    }
+
+    function logout() {
+      currentUser = null;
+      cart = [];
+      localStorage.removeItem(SESSION_KEY);
+      document.getElementById('appShell').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      document.getElementById('loginPass').value = '';
+      applyBrandLogo();
+      toast('Sesión cerrada', 'info');
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full');
+      document.getElementById('sidebarOverlay').classList.toggle('hidden');
+    }
+
+    function startApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+      document.getElementById('sidebarUserName').textContent = currentUser.name;
+      document.getElementById('sidebarUserRole').textContent = currentUser.role === 'admin' ? 'Administrador' : 'Empleado (Ventas)';
+      document.getElementById('mobileRoleBadge').textContent = `${currentUser.name} · ${currentUser.role === 'admin' ? 'Admin' : 'POS'}`;
+      document.getElementById('userAvatar').textContent = currentUser.name.charAt(0).toUpperCase();
+      applyBrandLogo();
+      currentView = 'pos';
+      renderNav();
+      renderView();
+    }
+
+    function getNavItems() {
+      const base = [
+        { id: 'pos', label: 'Ventas / POS', icon: '🛍️', roles: ['admin', 'empleado'] },
+        { id: 'shift', label: 'Cierre de turno', icon: '🧾', roles: ['empleado'] }
+      ];
+      const adminOnly = [
+        { id: 'catalog', label: 'Inventario / Catálogo', icon: '📦', roles: ['admin'] },
+        { id: 'diary', label: 'Diario por producto', icon: '📋', roles: ['admin'] },
+        { id: 'reports', label: 'Reportería', icon: '📊', roles: ['admin'] },
+        { id: 'accounting', label: 'Contabilidad', icon: '💰', roles: ['admin'] },
+        { id: 'users', label: 'Usuarios', icon: '👥', roles: ['admin'] },
+        { id: 'brand', label: 'Logo y Marca', icon: '🎀', roles: ['admin'] }
+      ];
+      return [...base, ...adminOnly].filter(i => i.roles.includes(currentUser.role));
+    }
+
+    function renderNav() {
+      const nav = document.getElementById('navMenu');
+      nav.innerHTML = getNavItems().map(item => {
+        const active = item.id === currentView;
+        return `
+          <button onclick="navigate('${item.id}')"
+            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition ${
+              active
+                ? 'bg-fridaPink-500 text-white shadow'
+                : 'text-cream-100/80 hover:bg-white/10 hover:text-white'
+            }">
+            <span class="text-base">${item.icon}</span>
+            <span>${item.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function navigate(viewId) {
+      const allowed = getNavItems().map(i => i.id);
+      if (!allowed.includes(viewId)) {
+        toast('No tienes permisos para acceder a este módulo.', 'warning');
+        return;
+      }
+      currentView = viewId;
+      renderNav();
+      renderView();
+      const sb = document.getElementById('sidebar');
+      if (!sb.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        toggleSidebar();
+      }
+    }
+
+    /*****************************************************************
+     * HELPERS DE CÁLCULO
+     *****************************************************************/
+    function getUnitsSoldByProduct(dateFilter = null) {
+      const map = {};
+      for (const s of db.sales) {
+        if (s.status === 'void') continue;
+        if (dateFilter && s.date !== dateFilter) continue;
+        for (const it of s.items) {
+          map[it.productId] = (map[it.productId] || 0) + Number(it.qty || 0);
+        }
+      }
+      return map;
+    }
+
+    function getDateRangeBounds(range) {
+      const end = todayStr(0);
+      if (range === 'today') return { start: end, end };
+      if (range === '7d') return { start: todayStr(-6), end };
+      if (range === '30d') return { start: todayStr(-29), end };
+      return { start: '0000-01-01', end: '9999-12-31' };
+    }
+
+    function filterByRange(list, dateKey, range) {
+      const { start, end } = getDateRangeBounds(range);
+      return list.filter(x => x[dateKey] >= start && x[dateKey] <= end);
+    }
+
+    function downloadCSV(filename, rows) {
+      const csv = rows.map(row =>
+        row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')
+      ).join('\r\n');
+      const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast(`Archivo ${filename} descargado`, 'success');
+    }
+
+    /*****************************************************************
+     * MODAL GENÉRICO
+     *****************************************************************/
+    function openModal(title, bodyHtml, footerHtml = '', maxWidthClass = 'max-w-lg') {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      document.getElementById('modalFooter').innerHTML = footerHtml || `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 hover:bg-fridaPink-100 text-sm font-semibold text-choco-800">Cerrar</button>
+      `;
+      document.getElementById('modalBox').className = `w-full ${maxWidthClass} bg-white rounded-3xl shadow-2xl border border-fridaPink-100 overflow-hidden max-h-[90vh] flex flex-col`;
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    /*****************************************************************
+     * ENRUTADOR DE VISTAS
+     *****************************************************************/
+    function renderView() {
+      const titleEl = document.getElementById('pageTitle');
+      const subEl = document.getElementById('pageSubtitle');
+      const actionsEl = document.getElementById('topActions');
+      actionsEl.innerHTML = '';
+
+      if (currentView === 'pos') {
+        titleEl.textContent = 'Ventas / POS';
+        subEl.textContent = 'Venta libre sin bloqueo de stock · Cada venta suma al diario del día.';
+        renderPOS();
+      } else if (currentView === 'shift') {
+        titleEl.textContent = 'Cierre rápido de turno';
+        subEl.textContent = `Resumen de ventas registradas hoy (${todayStr(0)}) por tu usuario.`;
+        renderShiftSummary();
+      } else if (currentView === 'catalog') {
+        titleEl.textContent = 'Inventario / Catálogo';
+        subEl.textContent = 'Sube fotos reales de tus postres, ajusta precios y consulta unidades vendidas.';
+        actionsEl.innerHTML = `
+          <button onclick="openProductModal()" class="px-4 py-2.5 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold shadow-sm transition">
+            + Nuevo producto
+          </button>
+        `;
+        renderCatalog();
+      } else if (currentView === 'diary') {
+        titleEl.textContent = 'Diario de Ventas por Producto';
+        subEl.textContent = 'Resumen diario agrupado por producto e historial de tickets emitidos.';
+        renderDiary();
+      } else if (currentView === 'reports') {
+        titleEl.textContent = 'Reportería y Analítica';
+        subEl.textContent = 'Indicadores clave, tendencias de venta diaria y productos estrella.';
+        actionsEl.innerHTML = `
+          <button onclick="exportReportCSV()" class="px-4 py-2.5 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-sm font-semibold shadow-sm transition">
+            ⬇ Exportar reporte CSV
+          </button>
+        `;
+        renderReports();
+      } else if (currentView === 'accounting') {
+        titleEl.textContent = 'Módulo Contable';
+        subEl.textContent = 'Ingresos, costos estimados, gastos, utilidad neta y cuadre de caja.';
+        actionsEl.innerHTML = `
+          <button onclick="openExpenseModal()" class="px-4 py-2.5 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold shadow-sm transition">
+            + Registrar gasto
+          </button>
+          <button onclick="exportAccountingCSV()" class="px-4 py-2.5 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-sm font-semibold shadow-sm transition">
+            ⬇ Exportar CSV
+          </button>
+          <button onclick="confirmResetDemo()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold transition">
+            ↺ Restaurar demo
+          </button>
+        `;
+        renderAccounting();
+      } else if (currentView === 'users') {
+        titleEl.textContent = 'Gestión de Usuarios';
+        subEl.textContent = 'Administra cuentas de acceso y roles (Admin o Empleado).';
+        actionsEl.innerHTML = `
+          <button onclick="openUserModal()" class="px-4 py-2.5 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold shadow-sm transition">
+            + Nuevo usuario
+          </button>
+        `;
+        renderUsers();
+      } else if (currentView === 'brand') {
+        titleEl.textContent = 'Logo y Marca';
+        subEl.textContent = 'Personaliza el logo oficial que aparece en el login, menú lateral y ticket de venta.';
+        renderBrandSettings();
+      }
+    }
+
+    /*****************************************************************
+     * 1. MÓDULO POS / VENTAS
+     *****************************************************************/
+    function renderPOS() {
+      const container = document.getElementById('viewContainer');
+      const categories = ['Todas', ...new Set(db.products.map(p => p.category))];
+      const soldToday = getUnitsSoldByProduct(todayStr(0));
+
+      const filtered = db.products.filter(p => {
+        const okCat = posCategory === 'Todas' || p.category === posCategory;
+        const okSearch = !posSearch || p.name.toLowerCase().includes(posSearch.toLowerCase()) || p.category.toLowerCase().includes(posSearch.toLowerCase());
+        return okCat && okSearch;
+      });
+
+      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const safeDiscount = Math.max(0, Math.min(Number(posDiscount || 0), subtotal));
+      const total = subtotal - safeDiscount;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <!-- Catálogo con fotos reales -->
+          <div class="xl:col-span-8 space-y-4">
+            <div class="bg-white rounded-2xl border border-fridaPink-200/70 p-4 flex flex-col sm:flex-row gap-3 shadow-xs">
+              <div class="relative flex-1">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-fridaPink-400">🔍</span>
+                <input id="posSearchInput" type="text" value="${escapeHtml(posSearch)}" placeholder="Buscar postre (ej: Tres Leches, Chocoflan, Fresas)..."
+                  oninput="onPosSearch(this.value)"
+                  class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-fridaPink-200 bg-cream-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-fridaPink-300 text-sm" />
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${categories.map(cat => `
+                  <button onclick="setPosCategory('${escapeHtml(cat)}')"
+                    class="px-3 py-2 rounded-xl text-xs font-semibold transition ${
+                      posCategory === cat
+                        ? 'bg-choco-900 text-white'
+                        : 'bg-fridaPink-50 hover:bg-fridaPink-100 text-choco-800'
+                    }">${escapeHtml(cat)}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${filtered.length === 0 ? `
+                <div class="col-span-full bg-white rounded-2xl border border-dashed border-fridaPink-300 p-10 text-center text-choco-700/70">
+                  No se encontraron productos con ese filtro.
+                </div>
+              ` : filtered.map(p => `
+                <button onclick="addToCart('${p.id}')"
+                  class="group bg-white rounded-2xl border border-fridaPink-200/70 hover:border-fridaPink-400 hover:shadow-lg p-3 text-left transition flex flex-col justify-between overflow-hidden">
+                  <div>
+                    <div class="relative mb-3">
+                      ${renderProductImage(p.image, p.name, 'w-full h-40 rounded-xl')}
+                      <span class="absolute top-2 right-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/90 backdrop-blur-xs text-emerald-700 border border-emerald-200 shadow-xs">
+                        Venta libre
+                      </span>
+                    </div>
+                    <h3 class="font-bold text-choco-900 group-hover:text-fridaPink-600 transition leading-snug text-sm sm:text-base">${escapeHtml(p.name)}</h3>
+                    <p class="text-xs text-choco-700/60 mt-0.5">${escapeHtml(p.category)}</p>
+                  </div>
+                  <div class="mt-3 pt-2.5 border-t border-fridaPink-100 flex items-center justify-between">
+                    <span class="text-base font-extrabold text-choco-900">${fmtL(p.price)}</span>
+                    <span class="text-[11px] text-choco-700/70">Hoy: <strong class="text-fridaPink-600">${soldToday[p.id] || 0}</strong> vend.</span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Carrito lateral -->
+          <div class="xl:col-span-4 bg-white rounded-3xl border border-fridaPink-200 shadow-md overflow-hidden sticky top-6">
+            <div class="px-5 py-4 bg-choco-900 text-white flex items-center justify-between">
+              <div class="font-bold flex items-center gap-2">
+                <span>🛒</span> Carrito de venta
+              </div>
+              <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-fridaPink-500 text-white">
+                ${cart.reduce((s, i) => s + i.qty, 0)} ítems
+              </span>
+            </div>
+
+            <div class="p-4 max-h-[340px] overflow-y-auto divide-y divide-fridaPink-100">
+              ${cart.length === 0 ? `
+                <div class="py-10 text-center text-choco-700/50 text-sm">
+                  Toca cualquier postre para agregarlo al pedido.<br/>
+                  <span class="text-xs">Sin bloqueo de stock: puedes vender la cantidad que necesites.</span>
+                </div>
+              ` : cart.map(item => `
+                <div class="py-3 flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-semibold text-choco-900 truncate">${escapeHtml(item.name)}</div>
+                    <div class="text-xs text-choco-700/60">${fmtL(item.price)} c/u</div>
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button onclick="updateCartQty('${item.productId}', -1)" class="w-7 h-7 rounded-lg bg-cream-100 hover:bg-fridaPink-100 font-bold text-choco-800">-</button>
+                    <span class="w-7 text-center text-sm font-bold">${item.qty}</span>
+                    <button onclick="updateCartQty('${item.productId}', 1)" class="w-7 h-7 rounded-lg bg-fridaPink-100 hover:bg-fridaPink-200 font-bold text-fridaPink-700">+</button>
+                  </div>
+                  <div class="text-right min-w-[78px]">
+                    <div class="text-sm font-bold text-choco-900">${fmtL(item.price * item.qty)}</div>
+                    <button onclick="removeFromCart('${item.productId}')" class="text-[11px] text-rose-500 hover:underline">Quitar</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="p-4 bg-cream-50 border-t border-fridaPink-100 space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-semibold text-choco-700/70 uppercase mb-1">Descuento (L.)</label>
+                  <input type="number" min="0" step="0.01" value="${posDiscount}"
+                    oninput="posDiscount = Number(this.value || 0); updateCartTotalsOnly();"
+                    class="w-full px-3 py-2 rounded-xl border border-fridaPink-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-choco-700/70 uppercase mb-1">Método de pago</label>
+                  <select onchange="posPayment = this.value"
+                    class="w-full px-3 py-2 rounded-xl border border-fridaPink-200 bg-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-fridaPink-300">
+                    <option ${posPayment === 'Efectivo' ? 'selected' : ''}>Efectivo</option>
+                    <option ${posPayment === 'Transferencia' ? 'selected' : ''}>Transferencia</option>
+                    <option ${posPayment === 'Tarjeta' ? 'selected' : ''}>Tarjeta</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="space-y-1 text-sm pt-2 border-t border-fridaPink-200/70">
+                <div class="flex justify-between text-choco-700">
+                  <span>Subtotal</span>
+                  <span id="cartSubtotal">${fmtL(subtotal)}</span>
+                </div>
+                <div class="flex justify-between text-choco-700">
+                  <span>Descuento</span>
+                  <span id="cartDiscount">- ${fmtL(safeDiscount)}</span>
+                </div>
+                <div class="flex justify-between text-lg font-extrabold text-choco-900 pt-1">
+                  <span>Total a cobrar</span>
+                  <span id="cartTotal" class="text-fridaPink-600">${fmtL(total)}</span>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 pt-1">
+                <button onclick="clearCart()" class="col-span-1 py-3 rounded-xl bg-white hover:bg-cream-100 border border-fridaPink-200 text-xs font-semibold text-choco-700">
+                  Limpiar
+                </button>
+                <button onclick="completeSale()" class="col-span-2 py-3 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-bold shadow transition">
+                  Cobrar y emitir ticket
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateCartTotalsOnly() {
+      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const safeDiscount = Math.max(0, Math.min(Number(posDiscount || 0), subtotal));
+      const total = subtotal - safeDiscount;
+      const elSub = document.getElementById('cartSubtotal');
+      const elDis = document.getElementById('cartDiscount');
+      const elTot = document.getElementById('cartTotal');
+      if (elSub) elSub.textContent = fmtL(subtotal);
+      if (elDis) elDis.textContent = `- ${fmtL(safeDiscount)}`;
+      if (elTot) elTot.textContent = fmtL(total);
+    }
+
+    function onPosSearch(val) {
+      posSearch = val;
+      renderPOS();
+      const input = document.getElementById('posSearchInput');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(val.length, val.length);
+      }
+    }
+
+    function setPosCategory(cat) {
+      posCategory = cat;
+      renderPOS();
+    }
+
+    function addToCart(productId) {
+      const prod = db.products.find(p => p.id === productId);
+      if (!prod) return;
+      const existing = cart.find(c => c.productId === productId);
+      if (existing) existing.qty += 1;
+      else cart.push({ productId: prod.id, name: prod.name, price: Number(prod.price), cost: Number(prod.cost || 0), qty: 1 });
+      renderPOS();
+    }
+
+    function updateCartQty(productId, delta) {
+      const item = cart.find(c => c.productId === productId);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) cart = cart.filter(c => c.productId !== productId);
+      renderPOS();
+    }
+
+    function removeFromCart(productId) {
+      cart = cart.filter(c => c.productId !== productId);
+      renderPOS();
+    }
+
+    function clearCart() {
+      cart = [];
+      posDiscount = 0;
+      renderPOS();
+    }
+
+    function completeSale() {
+      if (cart.length === 0) {
+        toast('Agrega al menos un producto al carrito.', 'warning');
+        return;
+      }
+      const subtotal = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const discount = Math.max(0, Math.min(Number(posDiscount || 0), subtotal));
+      const total = subtotal - discount;
+      const totalCost = cart.reduce((sum, i) => sum + i.cost * i.qty, 0);
+
+      const ticketNum = `T-${String(db.nextTicket++).padStart(4, '0')}`;
+      const sale = {
+        id: uid('sale'),
+        ticketNumber: ticketNum,
+        date: todayStr(0),
+        createdAt: new Date().toISOString(),
+        cashier: currentUser.username,
+        paymentMethod: posPayment,
+        discount,
+        subtotal,
+        total,
+        totalCost,
+        status: 'active',
+        items: cart.map(i => ({ ...i }))
+      };
+
+      db.sales.unshift(sale);
+      saveDB();
+      cart = [];
+      posDiscount = 0;
+      renderPOS();
+      showTicketModal(sale);
+      toast(`Venta ${ticketNum} registrada con éxito`, 'success');
+    }
+
+    function showTicketModal(sale) {
+      const logoSrc = getLogoSrc();
+      const body = `
+        <div id="printableTicket" class="bg-white border border-dashed border-fridaPink-300 rounded-2xl p-5 font-mono text-xs text-choco-900 max-w-sm mx-auto">
+          <div class="text-center mb-3 pb-3 border-b border-dashed border-fridaPink-300">
+            <img src="${escapeHtml(logoSrc)}" alt="Frida's" onerror="this.style.display='none'"
+              class="w-16 h-16 rounded-full object-cover mx-auto mb-2 border border-fridaPink-200" />
+            <div class="text-base font-bold font-sans text-choco-900">Frida's Cake Bakery</div>
+            <div class="text-[11px] font-sans text-fridaPink-600 font-semibold">SINCE 2014 · Repostería con Amor</div>
+            <div class="text-[11px] text-choco-700 mt-0.5">Tel. 89126012</div>
+          </div>
+          <div class="space-y-1 mb-3 pb-3 border-b border-dashed border-fridaPink-300">
+            <div class="flex justify-between"><span>Ticket:</span><strong>${escapeHtml(sale.ticketNumber)}</strong></div>
+            <div class="flex justify-between"><span>Fecha:</span><span>${sale.date} ${timeStr(sale.createdAt)}</span></div>
+            <div class="flex justify-between"><span>Cajero:</span><span>${escapeHtml(sale.cashier)}</span></div>
+            <div class="flex justify-between"><span>Pago:</span><span>${escapeHtml(sale.paymentMethod)}</span></div>
+            ${sale.status === 'void' ? `<div class="text-center font-bold text-rose-600 pt-1">*** VENTA ANULADA ***</div>` : ''}
+          </div>
+          <table class="w-full mb-3">
+            <thead>
+              <tr class="border-b border-fridaPink-200 text-left">
+                <th class="py-1">Cant</th>
+                <th class="py-1">Producto</th>
+                <th class="py-1 text-right">Importe</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${sale.items.map(it => `
+                <tr>
+                  <td class="py-1">${it.qty}x</td>
+                  <td class="py-1">${escapeHtml(it.name)}</td>
+                  <td class="py-1 text-right">${fmtL(it.price * it.qty)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <div class="pt-2 border-t border-dashed border-fridaPink-300 space-y-1">
+            <div class="flex justify-between"><span>Subtotal:</span><span>${fmtL(sale.subtotal)}</span></div>
+            <div class="flex justify-between"><span>Descuento:</span><span>- ${fmtL(sale.discount)}</span></div>
+            <div class="flex justify-between text-sm font-bold pt-1"><span>TOTAL:</span><span>${fmtL(sale.total)}</span></div>
+          </div>
+          <div class="text-center text-[11px] text-choco-700/80 mt-4 pt-3 border-t border-dashed border-fridaPink-300">
+            ¡Gracias por tu dulce preferencia!<br/>Síguenos y encuéntranos · Tel. 89126012
+          </div>
+        </div>
+      `;
+      const footer = `
+        <button onclick="window.print()" class="no-print px-4 py-2 rounded-xl bg-choco-900 hover:bg-choco-800 text-white text-sm font-semibold">🖨 Imprimir ticket</button>
+        <button onclick="closeModal()" class="no-print px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold">Listo</button>
+      `;
+      openModal(`Ticket ${sale.ticketNumber}`, body, footer, 'max-w-md');
+    }
+
+    /*****************************************************************
+     * 1B. CIERRE RÁPIDO DE TURNO (EMPLEADO)
+     *****************************************************************/
+    function renderShiftSummary() {
+      const today = todayStr(0);
+      const mySales = db.sales.filter(s => s.date === today && s.status === 'active' && s.cashier === currentUser.username);
+      const total = mySales.reduce((sum, s) => sum + s.total, 0);
+      const byPay = { Efectivo: 0, Transferencia: 0, Tarjeta: 0 };
+      mySales.forEach(s => { byPay[s.paymentMethod] = (byPay[s.paymentMethod] || 0) + s.total; });
+
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Total vendido hoy</div>
+            <div class="text-2xl font-extrabold text-fridaPink-600 mt-1">${fmtL(total)}</div>
+            <div class="text-xs text-choco-700/50 mt-1">${mySales.length} tickets emitidos</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Efectivo</div>
+            <div class="text-2xl font-extrabold text-choco-900 mt-1">${fmtL(byPay.Efectivo)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Transferencia</div>
+            <div class="text-2xl font-extrabold text-choco-900 mt-1">${fmtL(byPay.Transferencia)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Tarjeta</div>
+            <div class="text-2xl font-extrabold text-choco-900 mt-1">${fmtL(byPay.Tarjeta)}</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-fridaPink-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-fridaPink-100 font-bold text-choco-900">Tus tickets de hoy</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-cream-50 text-xs uppercase text-choco-700/70">
+                <tr>
+                  <th class="px-5 py-3">Ticket</th>
+                  <th class="px-5 py-3">Hora</th>
+                  <th class="px-5 py-3">Método</th>
+                  <th class="px-5 py-3 text-right">Total</th>
+                  <th class="px-5 py-3 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-fridaPink-100">
+                ${mySales.length === 0 ? `
+                  <tr><td colspan="5" class="px-5 py-8 text-center text-choco-700/50">Aún no has registrado ventas hoy.</td></tr>
+                ` : mySales.map(s => `
+                  <tr class="hover:bg-fridaPink-50/40">
+                    <td class="px-5 py-3 font-semibold text-choco-900">${escapeHtml(s.ticketNumber)}</td>
+                    <td class="px-5 py-3 text-choco-700">${timeStr(s.createdAt)}</td>
+                    <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cream-100 text-choco-800">${escapeHtml(s.paymentMethod)}</span></td>
+                    <td class="px-5 py-3 text-right font-bold text-choco-900">${fmtL(s.total)}</td>
+                    <td class="px-5 py-3 text-right">
+                      <button onclick="viewTicketById('${s.id}')" class="text-xs font-semibold text-fridaPink-600 hover:underline">Ver ticket</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function viewTicketById(id) {
+      const s = db.sales.find(x => x.id === id);
+      if (s) showTicketModal(s);
+    }
+
+    /*****************************************************************
+     * 2. MÓDULO INVENTARIO / CATÁLOGO CON IMÁGENES REALES (ADMIN)
+     *****************************************************************/
+    function renderCatalog() {
+      const soldToday = getUnitsSoldByProduct(todayStr(0));
+      const soldTotal = getUnitsSoldByProduct(null);
+
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="bg-white rounded-2xl border border-fridaPink-200 overflow-hidden shadow-xs">
+          <div class="px-5 py-4 border-b border-fridaPink-100 flex flex-wrap items-center justify-between gap-2 bg-cream-50/60">
+            <div class="text-sm text-choco-700">
+              Productos en catálogo: <strong class="text-choco-900">${db.products.length}</strong> · Modo: <span class="text-emerald-700 font-semibold">Venta libre / Sin bloqueo de stock</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-cream-50 text-xs uppercase text-choco-700/70">
+                <tr>
+                  <th class="px-5 py-3">Foto / Producto</th>
+                  <th class="px-5 py-3">Categoría</th>
+                  <th class="px-5 py-3 text-right">Precio venta</th>
+                  <th class="px-5 py-3 text-right">Costo est.</th>
+                  <th class="px-5 py-3 text-center">Vend. HOY</th>
+                  <th class="px-5 py-3 text-center">Vend. Total</th>
+                  <th class="px-5 py-3">Disponibilidad</th>
+                  <th class="px-5 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-fridaPink-100">
+                ${db.products.map(p => `
+                  <tr class="hover:bg-fridaPink-50/30">
+                    <td class="px-5 py-3">
+                      <div class="flex items-center gap-3">
+                        ${renderProductImage(p.image, p.name, 'w-14 h-14 rounded-xl shrink-0 border border-fridaPink-200')}
+                        <div>
+                          <div class="font-bold text-choco-900">${escapeHtml(p.name)}</div>
+                          <div class="text-[11px] text-choco-700/50 max-w-[180px] truncate">${p.image && p.image.startsWith('data:') ? 'Foto subida (Base64)' : escapeHtml(p.image || 'Sin imagen')}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td class="px-5 py-3 text-choco-700">${escapeHtml(p.category)}</td>
+                    <td class="px-5 py-3 text-right font-bold text-choco-900">${fmtL(p.price)}</td>
+                    <td class="px-5 py-3 text-right text-choco-700">${fmtL(p.cost)}</td>
+                    <td class="px-5 py-3 text-center">
+                      <span class="inline-flex items-center justify-center min-w-[34px] px-2 py-0.5 rounded-full bg-fridaPink-100 text-fridaPink-700 font-bold text-xs">
+                        ${soldToday[p.id] || 0}
+                      </span>
+                    </td>
+                    <td class="px-5 py-3 text-center font-semibold text-choco-800">${soldTotal[p.id] || 0}</td>
+                    <td class="px-5 py-3">
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        Venta libre
+                      </span>
+                    </td>
+                    <td class="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+                      <button onclick="openProductModal('${p.id}')" class="text-xs font-semibold text-choco-800 hover:text-fridaPink-600">Editar / Foto</button>
+                      <button onclick="confirmDeleteProduct('${p.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Eliminar</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openProductModal(id = null) {
+      const p = id ? db.products.find(x => x.id === id) : { name: '', category: 'Pasteles', price: '', cost: '', image: '', freeSale: true };
+      tempProductImage = p.image || '';
+
+      const body = `
+        <form id="productForm" class="space-y-4">
+          <!-- Vista previa y subida de imagen -->
+          <div class="p-4 rounded-2xl bg-cream-50 border border-fridaPink-200 flex flex-col sm:flex-row gap-4 items-center">
+            <div id="prodImgPreview" class="w-28 h-28 rounded-2xl overflow-hidden shrink-0 border border-fridaPink-200 bg-white">
+              ${renderProductImage(tempProductImage, p.name || 'Vista previa', 'w-28 h-28')}
+            </div>
+            <div class="flex-1 w-full space-y-2">
+              <label class="block text-xs font-bold text-choco-900 uppercase">Imagen del producto</label>
+              <div class="flex flex-wrap gap-2">
+                <label class="cursor-pointer px-3 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-xs font-semibold transition">
+                  📷 Subir foto (PC / Celular)
+                  <input type="file" accept="image/*" class="hidden" onchange="handleProductImageUpload(event)" />
+                </label>
+                <button type="button" onclick="clearProductImage()" class="px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-600 text-xs font-semibold transition">
+                  Quitar foto
+                </button>
+              </div>
+              <input id="prodImageUrl" type="text" value="${escapeHtml(tempProductImage.startsWith('data:') ? '' : tempProductImage)}"
+                oninput="onProductImageUrlInput(this.value)"
+                placeholder="O pega ruta/URL (ej: chocoflan.jpg)"
+                class="w-full px-3 py-2 rounded-xl border border-fridaPink-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+              <p class="text-[10px] text-choco-700/60">Las fotos subidas se comprimen automáticamente para guardarse rápido en tu navegador.</p>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Nombre del producto</label>
+            <input id="prodName" type="text" required value="${escapeHtml(p.name)}" placeholder="Ej: Pastel Tres Leches"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Categoría</label>
+            <input id="prodCategory" type="text" required value="${escapeHtml(p.category)}" placeholder="Ej: Pasteles, Cupcakes, Vasos y Fresas"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Precio venta (L.)</label>
+              <input id="prodPrice" type="number" step="0.01" min="0" required value="${p.price}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Costo estimado (L.)</label>
+              <input id="prodCost" type="number" step="0.01" min="0" required value="${p.cost}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+            </div>
+          </div>
+          <label class="flex items-center gap-2.5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 cursor-pointer">
+            <input id="prodFreeSale" type="checkbox" ${p.freeSale !== false ? 'checked' : ''} class="w-4 h-4 accent-emerald-600" />
+            <span class="text-xs font-semibold text-emerald-800">Venta libre / Sin bloqueo de stock (recomendado)</span>
+          </label>
+        </form>
+      `;
+      const footer = `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 hover:bg-fridaPink-100 text-sm font-semibold text-choco-800">Cancelar</button>
+        <button onclick="saveProduct('${id || ''}')" class="px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold">Guardar producto</button>
+      `;
+      openModal(id ? 'Editar producto y foto' : 'Nuevo producto', body, footer, 'max-w-xl');
+    }
+
+    async function handleProductImageUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 600, 0.78);
+        tempProductImage = compressed;
+        document.getElementById('prodImageUrl').value = '';
+        document.getElementById('prodImgPreview').innerHTML = renderProductImage(tempProductImage, 'Vista previa', 'w-28 h-28');
+        toast('Foto cargada y optimizada', 'success');
+      } catch (err) {
+        toast('No se pudo procesar la imagen seleccionada.', 'error');
+      }
+    }
+
+    function onProductImageUrlInput(val) {
+      tempProductImage = val.trim();
+      document.getElementById('prodImgPreview').innerHTML = renderProductImage(tempProductImage, 'Vista previa', 'w-28 h-28');
+    }
+
+    function clearProductImage() {
+      tempProductImage = '';
+      document.getElementById('prodImageUrl').value = '';
+      document.getElementById('prodImgPreview').innerHTML = renderProductImage('', 'Sin foto', 'w-28 h-28');
+    }
+
+    function saveProduct(id) {
+      const name = document.getElementById('prodName').value.trim();
+      const category = document.getElementById('prodCategory').value.trim() || 'General';
+      const price = Number(document.getElementById('prodPrice').value);
+      const cost = Number(document.getElementById('prodCost').value);
+      const freeSale = document.getElementById('prodFreeSale').checked;
+
+      if (!name || isNaN(price) || price < 0) {
+        toast('Completa el nombre y un precio válido.', 'warning');
+        return;
+      }
+
+      if (id) {
+        const idx = db.products.findIndex(x => x.id === id);
+        if (idx >= 0) {
+          db.products[idx] = { ...db.products[idx], name, category, price, cost: cost || 0, freeSale, image: tempProductImage };
+        }
+        toast('Producto actualizado', 'success');
+      } else {
+        db.products.push({ id: uid('p'), name, category, price, cost: cost || 0, freeSale, image: tempProductImage });
+        toast('Producto agregado al catálogo', 'success');
+      }
+      if (saveDB()) {
+        closeModal();
+        renderCatalog();
+      }
+    }
+
+    function confirmDeleteProduct(id) {
+      const p = db.products.find(x => x.id === id);
+      if (!p) return;
+      openModal(
+        'Eliminar producto',
+        `<p class="text-sm text-choco-700">¿Seguro que deseas eliminar <strong>${escapeHtml(p.name)}</strong> del catálogo? Las ventas históricas se conservarán.</p>`,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm font-semibold text-choco-800">Cancelar</button>
+          <button onclick="deleteProduct('${id}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Eliminar</button>
+        `,
+        'max-w-sm'
+      );
+    }
+
+    function deleteProduct(id) {
+      db.products = db.products.filter(x => x.id !== id);
+      saveDB();
+      closeModal();
+      renderCatalog();
+      toast('Producto eliminado', 'info');
+    }
+
+    /*****************************************************************
+     * 3. MÓDULO DIARIO DE VENTAS POR PRODUCTO (ADMIN)
+     *****************************************************************/
+    function renderDiary() {
+      const daySales = db.sales.filter(s => s.date === diaryDate);
+      const activeDaySales = daySales.filter(s => s.status === 'active');
+
+      const grouped = {};
+      for (const s of activeDaySales) {
+        for (const it of s.items) {
+          if (diaryProductFilter !== 'ALL' && it.productId !== diaryProductFilter) continue;
+          if (!grouped[it.productId]) grouped[it.productId] = { name: it.name, qty: 0, revenue: 0, cost: 0 };
+          grouped[it.productId].qty += Number(it.qty);
+          grouped[it.productId].revenue += Number(it.price) * Number(it.qty);
+          grouped[it.productId].cost += Number(it.cost || 0) * Number(it.qty);
+        }
+      }
+      const rows = Object.values(grouped).sort((a, b) => b.qty - a.qty);
+
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="bg-white rounded-2xl border border-fridaPink-200 p-4 mb-5 flex flex-wrap items-end gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-choco-700/70 uppercase mb-1">Fecha</label>
+            <input type="date" value="${diaryDate}" onchange="diaryDate = this.value; renderDiary();"
+              class="px-3.5 py-2 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-choco-700/70 uppercase mb-1">Producto</label>
+            <select onchange="diaryProductFilter = this.value; renderDiary();"
+              class="px-3.5 py-2 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300">
+              <option value="ALL" ${diaryProductFilter === 'ALL' ? 'selected' : ''}>Todos los productos</option>
+              ${db.products.map(p => `<option value="${p.id}" ${diaryProductFilter === p.id ? 'selected' : ''}>${escapeHtml(p.name)}</option>`).join('')}
+            </select>
+          </div>
+          <button onclick="diaryDate='${todayStr(0)}'; diaryProductFilter='ALL'; renderDiary();"
+            class="px-3.5 py-2 rounded-xl bg-fridaPink-50 hover:bg-fridaPink-100 text-xs font-semibold text-fridaPink-700">
+            Ir a hoy
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-fridaPink-200 overflow-hidden mb-6">
+          <div class="px-5 py-4 border-b border-fridaPink-100 font-bold text-choco-900">Resumen por producto (${diaryDate})</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-cream-50 text-xs uppercase text-choco-700/70">
+                <tr>
+                  <th class="px-5 py-3">Producto</th>
+                  <th class="px-5 py-3 text-center">Cant. vendida</th>
+                  <th class="px-5 py-3 text-right">Ingresos (L.)</th>
+                  <th class="px-5 py-3 text-right">Costo est. (L.)</th>
+                  <th class="px-5 py-3 text-right">Utilidad est. (L.)</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-fridaPink-100">
+                ${rows.length === 0 ? `
+                  <tr><td colspan="5" class="px-5 py-8 text-center text-choco-700/50">Sin ventas activas para los filtros seleccionados.</td></tr>
+                ` : rows.map(r => `
+                  <tr class="hover:bg-fridaPink-50/30">
+                    <td class="px-5 py-3 font-semibold text-choco-900">${escapeHtml(r.name)}</td>
+                    <td class="px-5 py-3 text-center"><span class="px-2.5 py-0.5 rounded-full bg-fridaPink-100 text-fridaPink-700 font-bold text-xs">${r.qty}</span></td>
+                    <td class="px-5 py-3 text-right font-semibold text-choco-900">${fmtL(r.revenue)}</td>
+                    <td class="px-5 py-3 text-right text-choco-700">${fmtL(r.cost)}</td>
+                    <td class="px-5 py-3 text-right font-bold text-emerald-700">${fmtL(r.revenue - r.cost)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-fridaPink-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-fridaPink-100 font-bold text-choco-900">Tickets registrados el ${diaryDate}</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-cream-50 text-xs uppercase text-choco-700/70">
+                <tr>
+                  <th class="px-5 py-3">Ticket</th>
+                  <th class="px-5 py-3">Hora</th>
+                  <th class="px-5 py-3">Cajero</th>
+                  <th class="px-5 py-3">Método</th>
+                  <th class="px-5 py-3 text-right">Total</th>
+                  <th class="px-5 py-3">Estado</th>
+                  <th class="px-5 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-fridaPink-100">
+                ${daySales.length === 0 ? `
+                  <tr><td colspan="7" class="px-5 py-8 text-center text-choco-700/50">No hay tickets en esta fecha.</td></tr>
+                ` : daySales.map(s => `
+                  <tr class="hover:bg-fridaPink-50/30 ${s.status === 'void' ? 'opacity-60' : ''}">
+                    <td class="px-5 py-3 font-semibold text-choco-900">${escapeHtml(s.ticketNumber)}</td>
+                    <td class="px-5 py-3 text-choco-700">${timeStr(s.createdAt)}</td>
+                    <td class="px-5 py-3 text-choco-700">${escapeHtml(s.cashier)}</td>
+                    <td class="px-5 py-3">${escapeHtml(s.paymentMethod)}</td>
+                    <td class="px-5 py-3 text-right font-bold text-choco-900">${fmtL(s.total)}</td>
+                    <td class="px-5 py-3">
+                      ${s.status === 'void'
+                        ? '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-700">Anulada</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">Activa</span>'}
+                    </td>
+                    <td class="px-5 py-3 text-right space-x-2 whitespace-nowrap">
+                      <button onclick="viewTicketById('${s.id}')" class="text-xs font-semibold text-choco-800 hover:text-fridaPink-600">Detalle</button>
+                      ${s.status === 'active' ? `<button onclick="confirmVoidSale('${s.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Anular</button>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function confirmVoidSale(id) {
+      const s = db.sales.find(x => x.id === id);
+      if (!s) return;
+      openModal(
+        'Anular venta',
+        `<p class="text-sm text-choco-700">¿Deseas anular el ticket <strong>${escapeHtml(s.ticketNumber)}</strong> por <strong>${fmtL(s.total)}</strong>? Dejará de sumar en el diario, reportes y contabilidad.</p>`,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm font-semibold text-choco-800">Cancelar</button>
+          <button onclick="voidSale('${id}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Sí, anular</button>
+        `,
+        'max-w-sm'
+      );
+    }
+
+    function voidSale(id) {
+      const s = db.sales.find(x => x.id === id);
+      if (s) { s.status = 'void'; saveDB(); }
+      closeModal();
+      renderDiary();
+      toast('Venta anulada correctamente', 'info');
+    }
+
+    /*****************************************************************
+     * 4. MÓDULO REPORTERÍA (ADMIN)
+     *****************************************************************/
+    function renderReports() {
+      const activeSales = filterByRange(db.sales.filter(s => s.status === 'active'), 'date', reportRange);
+      const totalRevenue = activeSales.reduce((sum, s) => sum + s.total, 0);
+      const ticketCount = activeSales.length;
+      const avgTicket = ticketCount ? totalRevenue / ticketCount : 0;
+      const totalUnits = activeSales.reduce((sum, s) => sum + s.items.reduce((a, it) => a + Number(it.qty), 0), 0);
+
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="flex flex-wrap gap-2 mb-5">
+          ${[
+            { id: 'today', label: 'Hoy' },
+            { id: '7d', label: 'Últimos 7 días' },
+            { id: '30d', label: 'Últimos 30 días' },
+            { id: 'all', label: 'Todo' }
+          ].map(r => `
+            <button onclick="reportRange='${r.id}'; renderReports();"
+              class="px-4 py-2 rounded-xl text-xs font-semibold transition ${
+                reportRange === r.id ? 'bg-choco-900 text-white shadow' : 'bg-white border border-fridaPink-200 text-choco-800 hover:bg-fridaPink-50'
+              }">${r.label}</button>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Ventas totales</div>
+            <div class="text-2xl font-extrabold text-fridaPink-600 mt-1">${fmtL(totalRevenue)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Número de tickets</div>
+            <div class="text-2xl font-extrabold text-choco-900 mt-1">${ticketCount}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Ticket promedio</div>
+            <div class="text-2xl font-extrabold text-choco-900 mt-1">${fmtL(avgTicket)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Unidades vendidas</div>
+            <div class="text-2xl font-extrabold text-choco-900 mt-1">${totalUnits}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <h3 class="font-bold text-choco-900 mb-3">Ventas por día (L.)</h3>
+            <div class="relative h-64"><canvas id="salesByDayCanvas"></canvas></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <h3 class="font-bold text-choco-900 mb-3">Top productos más vendidos (unidades)</h3>
+            <div class="relative h-64"><canvas id="topProductsCanvas"></canvas></div>
+          </div>
+        </div>
+      `;
+
+      const dayMap = {};
+      activeSales.forEach(s => { dayMap[s.date] = (dayMap[s.date] || 0) + s.total; });
+      const dayLabels = Object.keys(dayMap).sort();
+      const dayValues = dayLabels.map(d => dayMap[d]);
+
+      const prodMap = {};
+      activeSales.forEach(s => s.items.forEach(it => { prodMap[it.name] = (prodMap[it.name] || 0) + Number(it.qty); }));
+      const topSorted = Object.entries(prodMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+
+      if (chartSalesByDay) chartSalesByDay.destroy();
+      if (chartTopProducts) chartTopProducts.destroy();
+
+      chartSalesByDay = new Chart(document.getElementById('salesByDayCanvas').getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: dayLabels.length ? dayLabels : ['Sin datos'],
+          datasets: [{ label: 'Ventas (L.)', data: dayValues.length ? dayValues : [0], backgroundColor: '#e24379', borderRadius: 8 }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+      });
+
+      chartTopProducts = new Chart(document.getElementById('topProductsCanvas').getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: topSorted.length ? topSorted.map(x => x[0]) : ['Sin datos'],
+          datasets: [{
+            data: topSorted.length ? topSorted.map(x => x[1]) : [1],
+            backgroundColor: ['#e24379', '#45241d', '#fda0bf', '#d8b46c', '#10b981', '#64748b']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
+      });
+    }
+
+    function exportReportCSV() {
+      const activeSales = filterByRange(db.sales.filter(s => s.status === 'active'), 'date', reportRange);
+      const rows = [['Ticket', 'Fecha', 'Cajero', 'Metodo de Pago', 'Subtotal (L.)', 'Descuento (L.)', 'Total (L.)', 'Costo Estimado (L.)', 'Productos']];
+      activeSales.forEach(s => {
+        rows.push([s.ticketNumber, s.date, s.cashier, s.paymentMethod, s.subtotal.toFixed(2), s.discount.toFixed(2), s.total.toFixed(2), s.totalCost.toFixed(2), s.items.map(i => `${i.qty}x ${i.name}`).join(' | ')]);
+      });
+      downloadCSV(`fridas_reporte_ventas_${reportRange}_${todayStr(0)}.csv`, rows);
+    }
+
+    /*****************************************************************
+     * 5. MÓDULO CONTABLE (ADMIN)
+     *****************************************************************/
+    function renderAccounting() {
+      const activeSales = filterByRange(db.sales.filter(s => s.status === 'active'), 'date', acctRange);
+      const rangeExpenses = filterByRange(db.expenses, 'date', acctRange);
+
+      const totalIncome = activeSales.reduce((s, x) => s + x.total, 0);
+      const totalProductCost = activeSales.reduce((s, x) => s + Number(x.totalCost || 0), 0);
+      const totalExpenses = rangeExpenses.reduce((s, x) => s + Number(x.amount), 0);
+      const netProfit = totalIncome - totalExpenses;
+
+      const byPay = { Efectivo: 0, Transferencia: 0, Tarjeta: 0 };
+      activeSales.forEach(s => { byPay[s.paymentMethod] = (byPay[s.paymentMethod] || 0) + s.total; });
+
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="flex flex-wrap gap-2 mb-5">
+          ${[
+            { id: 'today', label: 'Hoy' },
+            { id: '7d', label: 'Últimos 7 días' },
+            { id: '30d', label: 'Últimos 30 días' },
+            { id: 'all', label: 'Todo' }
+          ].map(r => `
+            <button onclick="acctRange='${r.id}'; renderAccounting();"
+              class="px-4 py-2 rounded-xl text-xs font-semibold transition ${
+                acctRange === r.id ? 'bg-choco-900 text-white shadow' : 'bg-white border border-fridaPink-200 text-choco-800 hover:bg-fridaPink-50'
+              }">${r.label}</button>
+          `).join('')}
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Ingresos (Ventas)</div>
+            <div class="text-2xl font-extrabold text-emerald-700 mt-1">${fmtL(totalIncome)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Costo est. productos</div>
+            <div class="text-2xl font-extrabold text-choco-800 mt-1">${fmtL(totalProductCost)}</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-5">
+            <div class="text-xs font-semibold text-choco-700/70 uppercase">Egresos / Gastos</div>
+            <div class="text-2xl font-extrabold text-rose-600 mt-1">${fmtL(totalExpenses)}</div>
+          </div>
+          <div class="bg-choco-900 rounded-2xl p-5 text-white">
+            <div class="text-xs font-semibold text-goldSoft-400 uppercase">Utilidad (Ing - Gastos)</div>
+            <div class="text-2xl font-extrabold mt-1">${fmtL(netProfit)}</div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-4 flex items-center justify-between">
+            <span class="text-sm font-medium text-choco-700">💵 Efectivo</span>
+            <span class="font-bold text-choco-900">${fmtL(byPay.Efectivo)}</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-4 flex items-center justify-between">
+            <span class="text-sm font-medium text-choco-700">🏦 Transferencia</span>
+            <span class="font-bold text-choco-900">${fmtL(byPay.Transferencia)}</span>
+          </div>
+          <div class="bg-white rounded-2xl border border-fridaPink-200 p-4 flex items-center justify-between">
+            <span class="text-sm font-medium text-choco-700">💳 Tarjeta</span>
+            <span class="font-bold text-choco-900">${fmtL(byPay.Tarjeta)}</span>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-fridaPink-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-fridaPink-100 font-bold text-choco-900">Registro de Egresos / Gastos</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-cream-50 text-xs uppercase text-choco-700/70">
+                <tr>
+                  <th class="px-5 py-3">Fecha</th>
+                  <th class="px-5 py-3">Categoría</th>
+                  <th class="px-5 py-3">Descripción</th>
+                  <th class="px-5 py-3 text-right">Monto (L.)</th>
+                  <th class="px-5 py-3 text-right">Acción</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-fridaPink-100">
+                ${rangeExpenses.length === 0 ? `
+                  <tr><td colspan="5" class="px-5 py-8 text-center text-choco-700/50">No hay gastos registrados en este período.</td></tr>
+                ` : rangeExpenses.sort((a, b) => b.date.localeCompare(a.date)).map(e => `
+                  <tr class="hover:bg-fridaPink-50/30">
+                    <td class="px-5 py-3 text-choco-700">${e.date}</td>
+                    <td class="px-5 py-3"><span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-cream-100 text-choco-800">${escapeHtml(e.category)}</span></td>
+                    <td class="px-5 py-3 text-choco-900">${escapeHtml(e.description)}</td>
+                    <td class="px-5 py-3 text-right font-bold text-rose-600">${fmtL(e.amount)}</td>
+                    <td class="px-5 py-3 text-right">
+                      <button onclick="deleteExpense('${e.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Eliminar</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openExpenseModal() {
+      openModal('Registrar egreso / gasto', `
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Fecha</label>
+              <input id="expDate" type="date" value="${todayStr(0)}"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Categoría</label>
+              <select id="expCat" class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300">
+                <option>Insumos</option>
+                <option>Empaques</option>
+                <option>Gas/Servicios</option>
+                <option>Renta</option>
+                <option>Sueldos</option>
+                <option>Otros</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Descripción</label>
+            <input id="expDesc" type="text" placeholder="Ej: Compra de fresas y crema batida"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Monto (L.)</label>
+            <input id="expAmount" type="number" step="0.01" min="0.01" placeholder="0.00"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+          </div>
+        </div>
+      `, `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm font-semibold text-choco-800">Cancelar</button>
+        <button onclick="saveExpense()" class="px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold">Guardar gasto</button>
+      `);
+    }
+
+    function saveExpense() {
+      const date = document.getElementById('expDate').value || todayStr(0);
+      const category = document.getElementById('expCat').value;
+      const description = document.getElementById('expDesc').value.trim();
+      const amount = Number(document.getElementById('expAmount').value);
+      if (!description || isNaN(amount) || amount <= 0) {
+        toast('Ingresa una descripción y monto válido.', 'warning');
+        return;
+      }
+      db.expenses.unshift({ id: uid('exp'), date, category, description, amount });
+      saveDB();
+      closeModal();
+      renderAccounting();
+      toast('Gasto registrado', 'success');
+    }
+
+    function deleteExpense(id) {
+      db.expenses = db.expenses.filter(e => e.id !== id);
+      saveDB();
+      renderAccounting();
+      toast('Gasto eliminado', 'info');
+    }
+
+    function exportAccountingCSV() {
+      const activeSales = filterByRange(db.sales.filter(s => s.status === 'active'), 'date', acctRange);
+      const rangeExpenses = filterByRange(db.expenses, 'date', acctRange);
+      const totalIncome = activeSales.reduce((s, x) => s + x.total, 0);
+      const totalExpenses = rangeExpenses.reduce((s, x) => s + Number(x.amount), 0);
+
+      const rows = [
+        ["Resumen Contable - Frida's Cake Bakery", `Período: ${acctRange}`],
+        ['Total Ingresos (L.)', totalIncome.toFixed(2)],
+        ['Total Egresos (L.)', totalExpenses.toFixed(2)],
+        ['Utilidad Neta (L.)', (totalIncome - totalExpenses).toFixed(2)],
+        [],
+        ['Fecha', 'Tipo', 'Categoría', 'Descripción', 'Monto (L.)']
+      ];
+      activeSales.forEach(s => rows.push([s.date, 'Ingreso', s.paymentMethod, `Venta ${s.ticketNumber}`, s.total.toFixed(2)]));
+      rangeExpenses.forEach(e => rows.push([e.date, 'Egreso', e.category, e.description, (-Number(e.amount)).toFixed(2)]));
+      downloadCSV(`fridas_contabilidad_${acctRange}_${todayStr(0)}.csv`, rows);
+    }
+
+    function confirmResetDemo() {
+      openModal(
+        'Restaurar datos de prueba',
+        `<p class="text-sm text-choco-700">Esto reiniciará el catálogo, ventas, gastos, logo y usuarios a los datos iniciales de <strong>Frida's Cake Bakery</strong>. ¿Deseas continuar?</p>`,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm font-semibold text-choco-800">Cancelar</button>
+          <button onclick="resetDemoData()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold">Restaurar todo</button>
+        `,
+        'max-w-sm'
+      );
+    }
+
+    function resetDemoData() {
+      db = buildSeedData();
+      saveDB();
+      applyBrandLogo();
+      closeModal();
+      renderView();
+      toast('Datos de prueba restaurados', 'success');
+    }
+
+    /*****************************************************************
+     * 6. MÓDULO DE USUARIOS (ADMIN)
+     *****************************************************************/
+    function renderUsers() {
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="bg-white rounded-2xl border border-fridaPink-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead class="bg-cream-50 text-xs uppercase text-choco-700/70">
+                <tr>
+                  <th class="px-5 py-3">Nombre</th>
+                  <th class="px-5 py-3">Usuario</th>
+                  <th class="px-5 py-3">Rol</th>
+                  <th class="px-5 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-fridaPink-100">
+                ${db.users.map(u => `
+                  <tr class="hover:bg-fridaPink-50/30">
+                    <td class="px-5 py-3 font-semibold text-choco-900">${escapeHtml(u.name)}</td>
+                    <td class="px-5 py-3 text-choco-700">${escapeHtml(u.username)}</td>
+                    <td class="px-5 py-3">
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+                        u.role === 'admin' ? 'bg-fridaPink-100 text-fridaPink-700' : 'bg-cream-100 text-choco-800'
+                      }">${u.role === 'admin' ? 'Administrador' : 'Empleado (Ventas)'}</span>
+                    </td>
+                    <td class="px-5 py-3 text-right space-x-2">
+                      <button onclick="openUserModal('${u.id}')" class="text-xs font-semibold text-choco-800 hover:text-fridaPink-600">Editar</button>
+                      ${u.username !== currentUser.username ? `<button onclick="deleteUser('${u.id}')" class="text-xs font-semibold text-rose-600 hover:underline">Eliminar</button>` : '<span class="text-xs text-choco-700/40">Sesión actual</span>'}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openUserModal(id = null) {
+      const u = id ? db.users.find(x => x.id === id) : { name: '', username: '', password: '', role: 'empleado' };
+      openModal(id ? 'Editar usuario' : 'Nuevo usuario', `
+        <div class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Nombre completo</label>
+            <input id="usrName" type="text" value="${escapeHtml(u.name)}" placeholder="Ej: Ana García"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Usuario</label>
+              <input id="usrUsername" type="text" value="${escapeHtml(u.username)}" placeholder="Ej: ana"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Contraseña</label>
+              <input id="usrPass" type="text" value="${escapeHtml(u.password)}" placeholder="Contraseña"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-choco-700 uppercase mb-1">Rol</label>
+            <select id="usrRole" class="w-full px-3.5 py-2.5 rounded-xl border border-fridaPink-200 text-sm focus:outline-none focus:ring-2 focus:ring-fridaPink-300">
+              <option value="empleado" ${u.role === 'empleado' ? 'selected' : ''}>Empleado (solo Ventas / POS)</option>
+              <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin (acceso total)</option>
+            </select>
+          </div>
+        </div>
+      `, `
+        <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-cream-100 text-sm font-semibold text-choco-800">Cancelar</button>
+        <button onclick="saveUser('${id || ''}')" class="px-4 py-2 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold">Guardar usuario</button>
+      `);
+    }
+
+    function saveUser(id) {
+      const name = document.getElementById('usrName').value.trim();
+      const username = document.getElementById('usrUsername').value.trim();
+      const password = document.getElementById('usrPass').value;
+      const role = document.getElementById('usrRole').value;
+      if (!name || !username || !password) {
+        toast('Completa todos los campos.', 'warning');
+        return;
+      }
+      if (db.users.find(x => x.username.toLowerCase() === username.toLowerCase() && x.id !== id)) {
+        toast('Ese nombre de usuario ya existe.', 'error');
+        return;
+      }
+      if (id) {
+        const idx = db.users.findIndex(x => x.id === id);
+        if (idx >= 0) db.users[idx] = { ...db.users[idx], name, username, password, role };
+        toast('Usuario actualizado', 'success');
+      } else {
+        db.users.push({ id: uid('u'), name, username, password, role });
+        toast('Usuario creado', 'success');
+      }
+      saveDB();
+      closeModal();
+      renderUsers();
+    }
+
+    function deleteUser(id) {
+      db.users = db.users.filter(x => x.id !== id);
+      saveDB();
+      renderUsers();
+      toast('Usuario eliminado', 'info');
+    }
+
+    /*****************************************************************
+     * 7. CONFIGURACIÓN DE LOGO Y MARCA (ADMIN)
+     *****************************************************************/
+    function renderBrandSettings() {
+      const logoSrc = getLogoSrc();
+      document.getElementById('viewContainer').innerHTML = `
+        <div class="max-w-xl bg-white rounded-3xl border border-fridaPink-200 p-6 shadow-xs space-y-6">
+          <div class="flex flex-col sm:flex-row items-center gap-5">
+            <div class="w-28 h-28 rounded-full overflow-hidden border-2 border-fridaPink-300 bg-cream-50 shrink-0 flex items-center justify-center shadow">
+              <img src="${escapeHtml(logoSrc)}" alt="Logo actual"
+                onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');"
+                class="w-full h-full object-cover" />
+              <span class="hidden text-3xl">🎂</span>
+            </div>
+            <div class="space-y-2 text-center sm:text-left">
+              <h3 class="text-lg font-extrabold text-choco-900">Frida's Cake Bakery</h3>
+              <p class="text-xs text-fridaPink-600 font-semibold uppercase tracking-wider">SINCE 2014 · Tel. 89126012</p>
+              <p class="text-xs text-choco-700/75">
+                Por defecto se carga <code class="px-1.5 py-0.5 rounded bg-cream-100">logo.jpg</code> desde la misma carpeta en GitHub. También puedes subir una nueva imagen aquí para actualizar el Login, el menú lateral y los tickets.
+              </p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 pt-4 border-t border-fridaPink-100">
+            <label class="cursor-pointer px-4 py-2.5 rounded-xl bg-fridaPink-600 hover:bg-fridaPink-700 text-white text-sm font-semibold shadow-sm transition">
+              📷 Subir nuevo logo
+              <input type="file" accept="image/*" class="hidden" onchange="handleLogoUpload(event)" />
+            </label>
+            <button onclick="resetBrandLogo()" class="px-4 py-2.5 rounded-xl bg-cream-100 hover:bg-fridaPink-100 text-choco-800 text-sm font-semibold transition">
+              ↺ Usar logo.jpg por defecto
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    async function handleLogoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const compressed = await compressImageFile(file, 420, 0.85);
+        db.brand.logo = compressed;
+        if (saveDB()) {
+          applyBrandLogo();
+          renderBrandSettings();
+          toast('Logo actualizado en todo el sistema', 'success');
+        }
+      } catch (err) {
+        toast('Error al procesar el logo.', 'error');
+      }
+    }
+
+    function resetBrandLogo() {
+      db.brand.logo = DEFAULT_LOGO;
+      saveDB();
+      applyBrandLogo();
+      renderBrandSettings();
+      toast('Logo restaurado a logo.jpg', 'info');
+    }
+
+    /*****************************************************************
+     * INICIALIZACIÓN
+     *****************************************************************/
+    window.addEventListener('DOMContentLoaded', () => {
+      loadDB();
+      restoreSession();
+    });
+  </script>
+</body>
+</html>
